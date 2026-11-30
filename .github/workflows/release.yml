@@ -6,6 +6,8 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -27,6 +29,7 @@ jobs:
         id: ver
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; else V="1.0.0"; fi
+          echo "Building version $V"
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
       - name: Publish exe (self-contained, single file)
@@ -47,6 +50,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_name }}
           name: SpaceManage ${{ steps.ver.outputs.version }}
           generate_release_notes: true
           files: |
