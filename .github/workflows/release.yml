@@ -1,0 +1,54 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install NSIS
+        run: sudo apt-get update && sudo apt-get install -y nsis
+
+      - name: Version
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; else V="1.0.0"; fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Publish exe (self-contained, single file)
+        run: dotnet publish src/SpaceManage/SpaceManage.csproj -c Release -o publish -p:Version=${{ steps.ver.outputs.version }}
+
+      - name: Build installer
+        working-directory: installer
+        run: makensis -V2 -DVERSION=${{ steps.ver.outputs.version }} -DSRCDIR=../publish -DOUTFILE=../publish/SpaceManage-Setup.exe SpaceManage.nsi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpaceManage
+          path: |
+            publish/SpaceManage-Setup.exe
+            publish/SpaceManage.exe
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: SpaceManage ${{ steps.ver.outputs.version }}
+          generate_release_notes: true
+          files: |
+            publish/SpaceManage-Setup.exe
+            publish/SpaceManage.exe
