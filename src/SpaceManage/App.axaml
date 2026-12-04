@@ -1,0 +1,21 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:SpaceManage"
+             x:Class="SpaceManage.App"
+             Name="SpaceManage"
+             RequestedThemeVariant="Default">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://SpaceManage/Themes/Colors.axaml"/>
+                <ResourceInclude Source="avares://SpaceManage/Themes/Icons.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <local:EnumEqualsConverter x:Key="EnumEquals"/>
+            <local:IconConverter x:Key="Icon"/>
+        </ResourceDictionary>
+    </Application.Resources>
+    <Application.Styles>
+        <FluentTheme/>
+        <StyleInclude Source="avares://SpaceManage/Themes/Styles.axaml"/>
+    </Application.Styles>
+</Application>

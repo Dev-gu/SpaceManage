@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SpaceManage.Views.HomePage">
+    <ScrollViewer>
+        <StackPanel Margin="40,32,40,40" MaxWidth="1000">
+            <TextBlock Text="Home" Classes="title"/>
+            <TextBlock Text="See how your storage is used and free up space safely." Classes="intro"/>
+
+            <Border Classes="card" Margin="0,24,0,0" Padding="24,22">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Width="56" Height="56" CornerRadius="28" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center">
+                        <PathIcon Data="{StaticResource IconBroom}" Width="24" Height="24"
+                                  Foreground="{DynamicResource OnAccentBrush}"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="20,0,16,0" VerticalAlignment="Center">
+                        <TextBlock Classes="caption" FontSize="13" Text="Cache and temporary files you can remove"/>
+                        <TextBlock Text="{Binding Cleanup.TotalText}" FontSize="32" FontWeight="SemiBold" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Cleanup.StatusText}" Classes="caption" Margin="0,4,0,0"/>
+                        <ProgressBar IsIndeterminate="True" Classes="thin" Margin="0,10,0,0" Width="320" HorizontalAlignment="Left"
+                                     IsVisible="{Binding Cleanup.IsBusy}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                        <Button Content="Scan again" Command="{Binding RefreshCommand}"/>
+                        <Button Classes="accent" Command="{Binding ReviewCommand}" Padding="16,5,16,6">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="Review and clean"/>
+                                <PathIcon Data="{StaticResource IconChevronRight}" Width="11" Height="11"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <TextBlock Text="{Binding VolumesHeader}" Classes="section"/>
+            <ItemsControl ItemsSource="{Binding Drives}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Classes="card" Margin="0,0,8,8" Padding="18,16">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <PathIcon Data="{StaticResource IconHardDrive}" Width="28" Height="28" VerticalAlignment="Top" Margin="0,2,16,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Title}" Classes="strong"/>
+                                    <ProgressBar Classes="usage" Classes.low="{Binding IsLow}" Maximum="100" Value="{Binding PercentUsed, Mode=OneWay}" Margin="0,10,0,8"/>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding Summary}" Classes="caption"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding UsedText}" Classes="caption"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="More ways to free up space" Classes="section"/>
+            <Button Classes="cardButton" Command="{Binding LargeFilesCommand}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <PathIcon Data="{StaticResource IconSearch}" Width="20" Height="20" Margin="0,0,18,0"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="Find large files"/>
+                        <TextBlock Text="Search for the biggest files and decide what to keep." Classes="caption"/>
+                    </StackPanel>
+                    <PathIcon Grid.Column="2" Data="{StaticResource IconChevronRight}" Width="12" Height="12"/>
+                </Grid>
+            </Button>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

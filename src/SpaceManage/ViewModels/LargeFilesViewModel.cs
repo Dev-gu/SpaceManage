@@ -1,10 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Windows;
-using System.Windows.Data;
-using System.Windows.Interop;
-using System.Windows.Threading;
+using Avalonia.Threading;
 using SpaceManage.Core;
 
 namespace SpaceManage.ViewModels;
@@ -15,6 +12,7 @@ public sealed class OptionViewModel : ObservableObject
     public required string Label { get; init; }
     public long Value { get; init; }
     public string? Detail { get; init; }
+    public string? Path { get; init; }
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
 }
 
@@ -33,7 +31,7 @@ public sealed class LargeFileItem : ObservableObject
         TypeText = string.IsNullOrEmpty(ext) ? "File" : ext.TrimStart('.').ToUpperInvariant() + " file";
         Glyph = GlyphFor(ext);
         ProtectedReason = LargeFileScanner.ProtectionReason(e.FullPath, e.Attributes);
-        ShowCommand = new RelayCommand(() => Shell.ShowInExplorer(Path));
+        ShowCommand = new RelayCommand(() => Shell.ShowInFileManager(Path));
     }
 
     public string Path { get; }
@@ -58,16 +56,17 @@ public sealed class LargeFileItem : ObservableObject
 
     private static string GlyphFor(string ext) => ext.ToLowerInvariant() switch
     {
-        ".mp4" or ".mkv" or ".avi" or ".mov" or ".wmv" or ".webm" or ".m4v" => "",
-        ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".tif" or ".tiff" or ".psd" or ".raw" or ".heic" or ".exr" or ".hdr" => "",
-        ".mp3" or ".wav" or ".flac" or ".aac" or ".ogg" or ".m4a" => "",
-        ".zip" or ".rar" or ".7z" or ".tar" or ".gz" or ".cab" => "",
-        ".iso" or ".img" or ".vhd" or ".vhdx" or ".vmdk" or ".qcow2" => "",
-        ".exe" or ".msi" or ".msix" or ".appx" => "",
-        ".sys" or ".dll" => "",
-        ".pdf" or ".doc" or ".docx" or ".txt" or ".xlsx" or ".pptx" => "",
-        _ => "",
+        ".mp4" or ".mkv" or ".avi" or ".mov" or ".wmv" or ".webm" or ".m4v" => "IconVideo",
+        ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".tif" or ".tiff" or ".psd" or ".raw" or ".heic" or ".exr" or ".hdr" => "IconImage",
+        ".mp3" or ".wav" or ".flac" or ".aac" or ".ogg" or ".m4a" or ".aiff" => "IconMusicNote2",
+        ".zip" or ".rar" or ".7z" or ".tar" or ".gz" or ".cab" or ".xz" => "IconFolderZip",
+        ".iso" or ".img" or ".vhd" or ".vhdx" or ".vmdk" or ".qcow2" or ".dmg" or ".raw-disk" => "IconHardDrive",
+        ".exe" or ".msi" or ".msix" or ".appx" or ".pkg" => "IconApps",
+        ".sys" or ".dll" or ".dylib" => "IconWindow",
+        ".pdf" or ".doc" or ".docx" or ".txt" or ".xlsx" or ".pptx" or ".pages" or ".key" => "IconDocumentText",
+        _ => "IconDocument",
     };
+
 }
 
 public sealed class LargeFilesViewModel : ObservableObject
@@ -78,14 +77,16 @@ public sealed class LargeFilesViewModel : ObservableObject
     private CancellationTokenSource? _cts;
     private LargeFileScanProgress? _progress;
     private bool _isSearching;
-    private string _statusText = "Choose drives and a minimum size, then search.";
+    private string _statusText = Platform.IsWindows ? "Choose drives and a minimum size, then search." : "Choose where to look and a minimum size, then search.";
     private string _filter = "";
     private bool _hasSearched;
 
     public ObservableCollection<OptionViewModel> Drives { get; } = new();
     public ObservableCollection<OptionViewModel> MinSizes { get; } = new();
-    public ObservableCollection<LargeFileItem> Results { get; } = new();
-    public ICollectionView ResultsView { get; }
+    /// <summary>Everything found by the last search.</summary>
+    public List<LargeFileItem> Results { get; } = new();
+    /// <summary>What the list shows (Results after the filter box).</summary>
+    public ObservableCollection<LargeFileItem> ResultsView { get; } = new();
 
     public RelayCommand SearchCommand { get; }
     public RelayCommand StopCommand { get; }
@@ -95,17 +96,9 @@ public sealed class LargeFilesViewModel : ObservableObject
     public LargeFilesViewModel(DialogViewModel dialog)
     {
         _dialog = dialog;
-        ResultsView = CollectionViewSource.GetDefaultView(Results);
-        ResultsView.Filter = o => o is LargeFileItem f && (Filter.Length == 0 ||
-            f.Name.Contains(Filter, StringComparison.OrdinalIgnoreCase) ||
-            f.Folder.Contains(Filter, StringComparison.OrdinalIgnoreCase));
-
-        foreach (var d in HomeViewModel.GetFixedDrives())
-        {
-            string label;
-            try { label = string.IsNullOrWhiteSpace(d.VolumeLabel) ? "Local Disk" : d.VolumeLabel; } catch { label = "Local Disk"; }
-            Drives.Add(new OptionViewModel { Label = d.Name.TrimEnd('\\'), Detail = label, IsSelected = true });
-        }
+        foreach (var t in Storage.SearchTargets())
+            Drives.Add(new OptionViewModel { Label = t.Label, Detail = t.Detail, Path = t.Path, IsSelected = Drives.Count == 0 || Platform.IsWindows });
+        foreach (var d in Drives) d.PropertyChanged += (_, _) => RelayCommand.Refresh();
 
         MinSizes.Add(new OptionViewModel { Label = "50 MB", Value = 50L << 20 });
         MinSizes.Add(new OptionViewModel { Label = "100 MB", Value = 100L << 20, IsSelected = true });
@@ -131,7 +124,21 @@ public sealed class LargeFilesViewModel : ObservableObject
     public string Filter
     {
         get => _filter;
-        set { if (Set(ref _filter, value ?? "")) ResultsView.Refresh(); }
+        set { if (Set(ref _filter, value ?? "")) ApplyFilter(); }
+    }
+
+    public string LocationsLabel => Platform.IsWindows ? "Drives" : "Look in";
+    public string TrashName => Platform.TrashName;
+    public string DeleteButtonText => $"Move to {Platform.TrashName}";
+    public string Intro => $"Find the biggest files on your {(Platform.IsMac ? "Mac" : "PC")}. Deleted files go to the {Platform.TrashName}, so you can change your mind.";
+
+    private void ApplyFilter()
+    {
+        ResultsView.Clear();
+        foreach (var f in Results)
+            if (Filter.Length == 0 || f.Name.Contains(Filter, StringComparison.OrdinalIgnoreCase) ||
+                f.Folder.Contains(Filter, StringComparison.OrdinalIgnoreCase))
+                ResultsView.Add(f);
     }
 
     public int SelectedCount => Results.Count(r => r.IsSelected);
@@ -145,7 +152,7 @@ public sealed class LargeFilesViewModel : ObservableObject
 
     private async Task SearchAsync()
     {
-        var roots = Drives.Where(d => d.IsSelected).Select(d => d.Label + "\\").ToList();
+        var roots = Drives.Where(d => d.IsSelected).Select(d => d.Path!).ToList();
         if (roots.Count == 0) return;
         long min = MinSizes.FirstOrDefault(m => m.IsSelected)?.Value ?? 100L << 20;
 
@@ -180,6 +187,7 @@ public sealed class LargeFilesViewModel : ObservableObject
             item.PropertyChanged += OnItemChanged;
             Results.Add(item);
         }
+        ApplyFilter();
         IsSearching = false;
         HasSearched = true;
         var seen = _progress.FilesSeen;
@@ -202,6 +210,7 @@ public sealed class LargeFilesViewModel : ObservableObject
     {
         foreach (var r in Results) r.PropertyChanged -= OnItemChanged;
         Results.Clear();
+        ResultsView.Clear();
         SelectionChanged();
     }
 
@@ -228,35 +237,37 @@ public sealed class LargeFilesViewModel : ObservableObject
 
         var lines = items.Take(8).Select(i => new DialogLine(i.Name, i.SizeText)).ToList();
         if (items.Count > 8) lines.Add(new DialogLine($"…and {items.Count - 8} more", ""));
+        bool win = Platform.IsWindows;
         bool ok = await _dialog.ShowAsync(
-            "Move to the Recycle Bin?",
-            "These files will be moved to the Recycle Bin, so you can still restore them.",
-            "Move to Recycle Bin", "Cancel", lines,
+            $"Move to the {Platform.TrashName}?",
+            $"These files will be moved to the {Platform.TrashName}, so you can still restore them.",
+            DeleteButtonText, "Cancel", lines,
             new DialogLine("Total", Format.Size(items.Sum(i => i.Bytes))),
-            "The space is freed when you empty the Recycle Bin (you can do that on the Cleanup page). " +
-            "If a file is too big for the Recycle Bin, Windows asks before deleting it permanently.",
+            $"The space is freed when you empty the {Platform.TrashName} (you can do that on the Cleanup page). " +
+            (win ? "If a file is too big for the Recycle Bin, Windows asks before deleting it permanently."
+                 : Platform.IsMac ? "Files on another disk go to that disk's own Trash."
+                 : "Files on another disk than your home folder are left where they are."),
             destructive: true);
         if (!ok) return;
 
-        var owner = Application.Current.MainWindow is { } w ? new WindowInteropHelper(w).Handle : IntPtr.Zero;
         var paths = items.Select(i => i.Path).ToList();
-        // Shell file operations can show Windows prompts, so they run on the UI (STA) thread.
-        Shell.SendToRecycleBin(paths, owner);
-        await Task.Yield();
+        // On Windows the shell may show its own prompts, so this runs on the UI thread.
+        var moved = new HashSet<string>(win ? Shell.MoveToTrash(paths) : await Task.Run(() => Shell.MoveToTrash(paths)));
 
         int removed = 0;
         foreach (var i in items)
         {
-            if (!File.Exists(i.Path))
+            if (moved.Contains(i.Path) || !File.Exists(i.Path))
             {
                 i.PropertyChanged -= OnItemChanged;
                 Results.Remove(i);
+                ResultsView.Remove(i);
                 removed++;
             }
         }
         StatusText = removed == items.Count
-            ? $"Moved {Format.Count(removed, "file", "files")} to the Recycle Bin."
-            : $"Moved {removed} of {items.Count} files. The rest are in use or were kept.";
+            ? $"Moved {Format.Count(removed, "file", "files")} to the {Platform.TrashName}."
+            : $"Moved {removed} of {items.Count} files. The rest are in use, on another disk, or were kept.";
         SelectionChanged();
     }
 }

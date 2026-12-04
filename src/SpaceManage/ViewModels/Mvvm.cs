@@ -22,6 +22,7 @@ public abstract class ObservableObject : INotifyPropertyChanged
 
 public sealed class RelayCommand : ICommand
 {
+    private static event EventHandler? RequerySuggested;
     private readonly Action<object?> _execute;
     private readonly Func<object?, bool>? _canExecute;
 
@@ -32,30 +33,26 @@ public sealed class RelayCommand : ICommand
     {
         _execute = execute;
         _canExecute = canExecute;
+        // Commands without a condition never change state, so they don't need to listen.
+        if (canExecute != null) RequerySuggested += (_, _) => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public event EventHandler? CanExecuteChanged
-    {
-        add => CommandManager.RequerySuggested += value;
-        remove => CommandManager.RequerySuggested -= value;
-    }
-
+    public event EventHandler? CanExecuteChanged;
     public bool CanExecute(object? parameter) => _canExecute?.Invoke(parameter) ?? true;
     public void Execute(object? parameter) => _execute(parameter);
 
-    public static void Refresh() => CommandManager.InvalidateRequerySuggested();
+    /// <summary>Re-evaluates every command's enabled state (call after state the conditions depend on changes).</summary>
+    public static void Refresh() => RequerySuggested?.Invoke(null, EventArgs.Empty);
 
-    /// <summary>Command for async work; any error is shown instead of being silently lost.</summary>
+    /// <summary>Shows errors from async commands instead of losing them. Set by the main view model.</summary>
+    public static Action<string>? ErrorHandler { get; set; }
+
     public static RelayCommand Async(Func<Task> work, Func<bool>? canExecute = null)
         => new(() => Run(work), canExecute);
 
     public static async void Run(Func<Task> work)
     {
         try { await work(); }
-        catch (Exception ex)
-        {
-            System.Windows.MessageBox.Show("Something went wrong:\n\n" + ex.Message + "\n\n" + ex.StackTrace?.Split('\n').FirstOrDefault(),
-                "SpaceManage", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
-        }
+        catch (Exception ex) { ErrorHandler?.Invoke(ex.Message); }
     }
 }

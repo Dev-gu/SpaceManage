@@ -13,10 +13,19 @@ public sealed class LargeFileScanProgress
 
 public static class LargeFileScanner
 {
-    private static readonly HashSet<string> SkipDirs = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> SkipDirNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        "$Recycle.Bin", "System Volume Information", "$WinREAgent", "$SysReset",
+        "$Recycle.Bin", "System Volume Information", "$WinREAgent", "$SysReset", ".Trash", ".Trashes", ".Spotlight-V100", ".fseventsd",
     };
+
+    private static bool Skip(string fullPath)
+    {
+        if (SkipDirNames.Contains(Path.GetFileName(fullPath))) return true;
+        // On macOS/Linux never wander into system and virtual file systems.
+        return !Platform.IsWindows && (fullPath.StartsWith("/System/", StringComparison.Ordinal) || fullPath == "/System" ||
+               fullPath == "/proc" || fullPath == "/sys" || fullPath == "/dev" || fullPath == "/Volumes" ||
+               fullPath == "/private/var/vm" || fullPath == "/run" || fullPath == "/snap");
+    }
 
     /// <summary>Finds the largest files (>= minBytes) on the given drives. Drives are scanned in parallel.</summary>
     public static async Task<List<FileEntry>> FindAsync(IReadOnlyList<string> driveRoots, long minBytes, int maxResults,
@@ -31,7 +40,7 @@ public static class LargeFileScanner
     {
         var heap = new PriorityQueue<FileEntry, long>(max + 1);
         int counter = 0;
-        foreach (var f in FileWalker.Files(root, "*", recursive: true, ct, name => SkipDirs.Contains(name)))
+        foreach (var f in FileWalker.Files(root, "*", recursive: true, ct, Skip))
         {
             progress.Seen();
             if (++counter % 4096 == 0)
@@ -47,6 +56,9 @@ public static class LargeFileScanner
 
     /// <summary>Returns why a file should not be deleted from this app, or null if it is a normal user file.</summary>
     public static string? ProtectionReason(string path, FileAttributes attributes)
+        => Platform.IsWindows ? WindowsReason(path, attributes) : UnixReason(path);
+
+    private static string? WindowsReason(string path, FileAttributes attributes)
     {
         var name = Path.GetFileName(path);
         if (name.Equals("pagefile.sys", StringComparison.OrdinalIgnoreCase) ||
@@ -65,7 +77,26 @@ public static class LargeFileScanner
         return null;
     }
 
+    // Package folders that look like one file in Finder. Deleting pieces from inside them breaks them.
+    private static readonly string[] PackageExtensions =
+        { ".app", ".photoslibrary", ".musiclibrary", ".tvlibrary", ".imovielibrary", ".fcpbundle", ".logicx", ".band", ".bundle", ".framework" };
+
+    private static string? UnixReason(string path)
+    {
+        foreach (var sys in new[] { "/System", "/Library", "/usr", "/bin", "/sbin", "/private", "/opt", "/etc", "/var", "/Applications" })
+            if (path.StartsWith(sys + "/", StringComparison.Ordinal))
+                return sys == "/Applications" ? "Part of an installed app. Move the app to the Trash instead." : "Part of the operating system.";
+        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var seg in segments.Take(segments.Length - 1))
+            if (PackageExtensions.Any(ext => seg.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
+                return $"Inside \"{seg}\". Manage it from its app instead of deleting pieces of it.";
+        if (IsUnder(path, Path.Combine(Platform.Home, "Library")))
+            return "App data in your Library folder. Manage it from the app, or in System Settings > General > Storage.";
+        return null;
+    }
+
     private static bool IsUnder(string path, string folder)
         => !string.IsNullOrEmpty(folder) &&
-           path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+           path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar,
+               Platform.IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 }

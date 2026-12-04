@@ -6,7 +6,7 @@ namespace SpaceManage.Core;
 /// </summary>
 public static class CleanupCatalog
 {
-    public const string GroupSystem = "Windows";
+    public static readonly string GroupSystem = Platform.IsWindows ? "Windows" : Platform.IsMac ? "macOS" : "System";
     public const string GroupBrowsers = "Web browsers";
     public const string GroupApps = "Apps";
     public const string GroupDev = "Developer caches";
@@ -19,36 +19,38 @@ public static class CleanupCatalog
     private static string ProgramData => Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
     private static string Profile => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-    public static IReadOnlyList<CleanupDefinition> Build()
+    public static IReadOnlyList<CleanupDefinition> Build() => Platform.IsWindows ? BuildWindows() : BuildUnix();
+
+    private static IReadOnlyList<CleanupDefinition> BuildWindows()
     {
         var list = new List<CleanupDefinition>();
 
         // ---------------- Windows ----------------
         list.Add(new()
         {
-            Id = "user-temp", Group = GroupSystem, Glyph = "\uE7C3", SelectedByDefault = true,
+            Id = "user-temp", Group = GroupSystem, Glyph = "IconDocument", SelectedByDefault = true,
             Name = "Temporary files",
             Description = "Files apps left in your Temp folder. Only files untouched for 24 hours are removed.",
             Locations = Existing(Loc(Path.TrimEndingDirectorySeparator(Path.GetTempPath()), minAge: OneDay)),
         });
         list.Add(new()
         {
-            Id = "windows-temp", Group = GroupSystem, Glyph = "\uE7C3", SelectedByDefault = true,
+            Id = "windows-temp", Group = GroupSystem, Glyph = "IconDocument", SelectedByDefault = true,
             Name = "Windows temporary files",
             Description = "Temporary files created by Windows and installers. Only files untouched for 24 hours are removed.",
             Locations = Existing(Loc(Path.Combine(WinDir, "Temp"), minAge: OneDay, admin: true)),
         });
         list.Add(new()
         {
-            Id = "recycle-bin", Group = GroupSystem, Glyph = "\uE74D", SelectedByDefault = false,
+            Id = "recycle-bin", Group = GroupSystem, Glyph = "IconDelete", SelectedByDefault = false,
             Kind = CleanupKind.RecycleBin,
-            Name = "Recycle Bin",
+            Name = Platform.TrashName,
             Description = "Files you already deleted. Emptying it means they can no longer be restored.",
             Note = "Not selected by default, so you can check it for anything you still want first.",
         });
         list.Add(new()
         {
-            Id = "thumbnails", Group = GroupSystem, Glyph = "\uE91B", SelectedByDefault = true,
+            Id = "thumbnails", Group = GroupSystem, Glyph = "IconImage", SelectedByDefault = true,
             Name = "Thumbnail cache",
             Description = "Picture and video previews File Explorer has saved. They are rebuilt when you browse folders.",
             Note = "Explorer keeps some of these open, so a few may be skipped.",
@@ -58,7 +60,7 @@ public static class CleanupCatalog
         });
         list.Add(new()
         {
-            Id = "windows-update", Group = GroupSystem, Glyph = "\uE895", SelectedByDefault = true,
+            Id = "windows-update", Group = GroupSystem, Glyph = "IconArrowSync", SelectedByDefault = true,
             Name = "Windows Update downloads",
             Description = "Update packages Windows already downloaded. Windows downloads them again if it still needs them.",
             Note = "Files that an update is using right now are skipped.",
@@ -66,21 +68,21 @@ public static class CleanupCatalog
         });
         list.Add(new()
         {
-            Id = "delivery-optimization", Group = GroupSystem, Glyph = "\uE896", SelectedByDefault = true,
+            Id = "delivery-optimization", Group = GroupSystem, Glyph = "IconArrowDownload", SelectedByDefault = true,
             Name = "Delivery Optimization files",
             Description = "Update pieces Windows keeps to share with other PCs. Safe to remove.",
             Locations = Existing(Loc(Path.Combine(WinDir, @"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache"), admin: true)),
         });
         list.Add(new()
         {
-            Id = "inetcache", Group = GroupSystem, Glyph = "\uE774", SelectedByDefault = true,
+            Id = "inetcache", Group = GroupSystem, Glyph = "IconGlobe", SelectedByDefault = true,
             Name = "Windows internet cache",
             Description = "Web content cached by Windows components and older apps (INetCache).",
             Locations = Existing(Loc(Path.Combine(Local, @"Microsoft\Windows\INetCache"))),
         });
         list.Add(new()
         {
-            Id = "shader-cache", Group = GroupSystem, Glyph = "\uE7F4", SelectedByDefault = false,
+            Id = "shader-cache", Group = GroupSystem, Glyph = "IconGames", SelectedByDefault = false,
             Name = "Graphics shader caches",
             Description = "DirectX and graphics driver shader caches (DirectX, NVIDIA, AMD, Intel). Rebuilt automatically.",
             Note = "Not selected by default: games may stutter or load slower until the caches rebuild.",
@@ -96,7 +98,7 @@ public static class CleanupCatalog
         });
         list.Add(new()
         {
-            Id = "error-reports", Group = GroupSystem, Glyph = "\uE7BA", SelectedByDefault = true,
+            Id = "error-reports", Group = GroupSystem, Glyph = "IconWarning", SelectedByDefault = true,
             Name = "Windows error reports",
             Description = "Crash and problem reports that Windows has already processed or queued.",
             Locations = Existing(
@@ -107,7 +109,7 @@ public static class CleanupCatalog
         });
         list.Add(new()
         {
-            Id = "crash-dumps", Group = GroupSystem, Glyph = "\uEBE8", SelectedByDefault = false,
+            Id = "crash-dumps", Group = GroupSystem, Glyph = "IconBug", SelectedByDefault = false,
             Name = "Crash dump files",
             Description = "Memory dumps saved when an app or Windows crashed. Only useful if you are troubleshooting a crash.",
             Locations = Existing(
@@ -131,19 +133,19 @@ public static class CleanupCatalog
         AddBrowser(list, "firefox", "Mozilla Firefox", Firefox());
 
         // ---------------- Apps ----------------
-        AddApp(list, "discord", "Discord", "\uE8BD", ElectronCaches(Path.Combine(Roaming, "discord")));
-        AddApp(list, "teams-classic", "Microsoft Teams (classic)", "\uE8BD", ElectronCaches(Path.Combine(Roaming, @"Microsoft\Teams")));
-        AddApp(list, "slack", "Slack", "\uE8BD", ElectronCaches(Path.Combine(Roaming, "Slack")));
-        AddApp(list, "vscode", "Visual Studio Code", "\uE943", Existing(
+        AddApp(list, "discord", "Discord", "IconChat", ElectronCaches(Path.Combine(Roaming, "discord")));
+        AddApp(list, "teams-classic", "Microsoft Teams (classic)", "IconChat", ElectronCaches(Path.Combine(Roaming, @"Microsoft\Teams")));
+        AddApp(list, "slack", "Slack", "IconChat", ElectronCaches(Path.Combine(Roaming, "Slack")));
+        AddApp(list, "vscode", "Visual Studio Code", "IconCode", Existing(
             ElectronCaches(Path.Combine(Roaming, "Code")).Concat(new[]
             {
                 Loc(Path.Combine(Roaming, @"Code\CachedData")),
                 Loc(Path.Combine(Roaming, @"Code\CachedExtensionVSIXs")),
             }).ToArray()));
-        AddApp(list, "steam", "Steam web browser cache", "\uE7FC", Existing(Loc(Path.Combine(Local, @"Steam\htmlcache"))));
+        AddApp(list, "steam", "Steam web browser cache", "IconGames", Existing(Loc(Path.Combine(Local, @"Steam\htmlcache"))));
         list.Add(new()
         {
-            Id = "adobe-media", Group = GroupApps, Glyph = "\uE714", SelectedByDefault = false,
+            Id = "adobe-media", Group = GroupApps, Glyph = "IconVideo", SelectedByDefault = false,
             Name = "Adobe media cache",
             Description = "Audio and video preview files from Premiere Pro, After Effects and other Adobe apps.",
             Note = "Adobe apps rebuild these when you reopen a project, which can take a while.",
@@ -164,8 +166,133 @@ public static class CleanupCatalog
         return list.Where(d => d.Kind == CleanupKind.RecycleBin || d.Locations.Count > 0 || d.Group == GroupSystem).ToList();
     }
 
-    private static CleanupLocation Loc(string path, string pattern = "*", bool recursive = true, TimeSpan? minAge = null, bool admin = false)
-        => new() { Path = path, Pattern = pattern, Recursive = recursive, MinAge = minAge ?? TimeSpan.Zero, RequiresAdmin = admin };
+
+    // =====================================================================================
+    // macOS (and Linux, which shares the same layout ideas: ~/.cache instead of ~/Library/Caches)
+    // =====================================================================================
+    private static IReadOnlyList<CleanupDefinition> BuildUnix()
+    {
+        var list = new List<CleanupDefinition>();
+        bool mac = Platform.IsMac;
+        string home = Profile;
+        string lib = Path.Combine(home, "Library");
+        string caches = mac ? Path.Combine(lib, "Caches") : Path.Combine(home, ".cache");
+        string support = mac ? Path.Combine(lib, "Application Support") : Path.Combine(home, ".config");
+
+        // Folders inside the caches folder that get their own row, so nothing is counted twice.
+        var browserCaches = new Dictionary<string, string[]>
+        {
+            ["chrome"] = mac ? new[] { "Google/Chrome" } : new[] { "google-chrome" },
+            ["edge"] = mac ? new[] { "Microsoft Edge" } : new[] { "microsoft-edge" },
+            ["brave"] = mac ? new[] { "BraveSoftware/Brave-Browser" } : new[] { "BraveSoftware/Brave-Browser" },
+            ["vivaldi"] = mac ? new[] { "Vivaldi" } : new[] { "vivaldi" },
+            ["opera"] = mac ? new[] { "com.operasoftware.Opera", "com.operasoftware.OperaGX" } : new[] { "opera" },
+            ["firefox"] = mac ? new[] { "Firefox" } : new[] { "mozilla" },
+        };
+        var devCaches = new Dictionary<string, string>
+        {
+            ["homebrew"] = "Homebrew", ["yarn"] = "Yarn", ["pip"] = "pip", ["cocoapods"] = "CocoaPods",
+            ["go"] = mac ? "go-build" : "go-build",
+        };
+        var excluded = browserCaches.Values.SelectMany(v => v).Concat(devCaches.Values)
+            .Select(sub => Path.Combine(caches, sub)).ToList();
+
+        // ---------------- System ----------------
+        list.Add(new()
+        {
+            Id = "user-caches", Group = GroupSystem, Glyph = "IconBroom", SelectedByDefault = true,
+            Name = "App cache files",
+            Description = "Files apps keep to load faster. Apps rebuild them as needed. Only files untouched for 24 hours are removed.",
+            Note = mac ? "Some caches are protected by macOS and are skipped." : null,
+            Locations = Existing(Loc(caches, minAge: OneDay, excludes: excluded)),
+        });
+        list.Add(new()
+        {
+            Id = "logs", Group = GroupSystem, Glyph = "IconDocumentText", SelectedByDefault = true,
+            Name = mac ? "Log files and crash reports" : "Log files",
+            Description = "Diagnostic logs written by apps and the system for your account. Only logs older than 24 hours are removed.",
+            Locations = mac ? Existing(Loc(Path.Combine(lib, "Logs"), minAge: OneDay))
+                            : Existing(Loc(Path.Combine(home, ".local", "state"), "*.log", minAge: OneDay)),
+        });
+        list.Add(new()
+        {
+            Id = "trash", Group = GroupSystem, Glyph = "IconDelete", SelectedByDefault = false,
+            Name = "Trash",
+            Description = "Files you already deleted. Emptying it means they can no longer be restored.",
+            Note = mac ? "Not selected by default. If it shows \"No access\", give SpaceManage Full Disk Access in System Settings > Privacy & Security."
+                       : "Not selected by default, so you can check it for anything you still want first.",
+            Locations = mac ? Existing(Loc(Platform.UnixTrashFolder))
+                            : Existing(Loc(Path.Combine(Platform.UnixTrashFolder, "files")), Loc(Path.Combine(Platform.UnixTrashFolder, "info"))),
+        });
+
+        // ---------------- Browsers ----------------
+        AddBrowser(list, "chrome", "Google Chrome", Existing(SubLocs(caches, browserCaches["chrome"])
+            .Concat(Chromium(Path.Combine(support, mac ? "Google/Chrome" : "google-chrome"))).ToArray()));
+        AddBrowser(list, "edge", "Microsoft Edge", Existing(SubLocs(caches, browserCaches["edge"])
+            .Concat(Chromium(Path.Combine(support, mac ? "Microsoft Edge" : "microsoft-edge"))).ToArray()));
+        AddBrowser(list, "brave", "Brave", Existing(SubLocs(caches, browserCaches["brave"])
+            .Concat(Chromium(Path.Combine(support, "BraveSoftware/Brave-Browser"))).ToArray()));
+        AddBrowser(list, "vivaldi", "Vivaldi", Existing(SubLocs(caches, browserCaches["vivaldi"])
+            .Concat(Chromium(Path.Combine(support, mac ? "Vivaldi" : "vivaldi"))).ToArray()));
+        AddBrowser(list, "opera", "Opera", Existing(SubLocs(caches, browserCaches["opera"])
+            .Concat(ElectronCaches(Path.Combine(support, mac ? "com.operasoftware.Opera" : "opera"))).ToArray()));
+        AddBrowser(list, "firefox", "Mozilla Firefox", Existing(SubLocs(caches, browserCaches["firefox"]).ToArray()));
+
+        // ---------------- Apps ----------------
+        AddApp(list, "discord", "Discord", "IconChat", ElectronCaches(Path.Combine(support, "discord")));
+        AddApp(list, "slack", "Slack", "IconChat", ElectronCaches(Path.Combine(support, "Slack")));
+        AddApp(list, "vscode", "Visual Studio Code", "IconCode", Existing(
+            ElectronCaches(Path.Combine(support, "Code")).Concat(new[]
+            {
+                Loc(Path.Combine(support, "Code", "CachedData")),
+                Loc(Path.Combine(support, "Code", "CachedExtensionVSIXs")),
+            }).ToArray()));
+
+        // ---------------- Developer ----------------
+        if (mac)
+        {
+            list.Add(new()
+            {
+                Id = "dev-xcode-derived", Group = GroupDev, Glyph = "IconCode", SelectedByDefault = false,
+                Name = "Xcode build data (DerivedData)",
+                Description = "Intermediate build files. Xcode rebuilds them the next time you build a project.",
+                Locations = Existing(Loc(Path.Combine(lib, "Developer/Xcode/DerivedData"))),
+            });
+            list.Add(new()
+            {
+                Id = "dev-xcode-devicesupport", Group = GroupDev, Glyph = "IconCode", SelectedByDefault = false,
+                Name = "Xcode device support files",
+                Description = "Debug symbols for iPhone and iPad versions you connected before. Xcode downloads them again when needed.",
+                Locations = Existing(Loc(Path.Combine(lib, "Developer/Xcode/iOS DeviceSupport"))),
+            });
+            list.Add(new()
+            {
+                Id = "dev-simulator-caches", Group = GroupDev, Glyph = "IconCode", SelectedByDefault = false,
+                Name = "iOS Simulator caches",
+                Description = "Cached data from the iOS Simulator. Simulators and their apps are not removed.",
+                Locations = Existing(Loc(Path.Combine(lib, "Developer/CoreSimulator/Caches"))),
+            });
+            list.RemoveAll(d => d.Group == GroupDev && d.Locations.Count == 0);
+        }
+        AddDev(list, "homebrew", "Homebrew download cache", Loc(Path.Combine(caches, devCaches["homebrew"])));
+        AddDev(list, "npm", "npm cache", Loc(Path.Combine(home, ".npm", "_cacache")));
+        AddDev(list, "yarn", "Yarn cache", Loc(Path.Combine(caches, devCaches["yarn"])));
+        AddDev(list, "pip", "pip cache", Loc(Path.Combine(caches, devCaches["pip"])));
+        AddDev(list, "cocoapods", "CocoaPods cache", Loc(Path.Combine(caches, devCaches["cocoapods"])));
+        AddDev(list, "nuget", "NuGet HTTP cache", Loc(Path.Combine(home, ".local", "share", "NuGet", "v3-cache")), Loc(Path.Combine(home, ".local", "share", "NuGet", "http-cache")));
+        AddDev(list, "cargo", "Cargo download cache", Loc(Path.Combine(home, ".cargo", "registry", "cache")));
+        AddDev(list, "go", "Go build cache", Loc(Path.Combine(caches, devCaches["go"])));
+
+        return list.Where(d => d.Locations.Count > 0 || d.Group == GroupSystem).ToList();
+    }
+
+    private static IEnumerable<CleanupLocation> SubLocs(string root, IEnumerable<string> subs)
+        => subs.Select(s => Loc(Path.Combine(root, s)));
+
+    private static CleanupLocation Loc(string path, string pattern = "*", bool recursive = true, TimeSpan? minAge = null, bool admin = false,
+        IReadOnlyList<string>? excludes = null)
+        => new() { Path = path, Pattern = pattern, Recursive = recursive, MinAge = minAge ?? TimeSpan.Zero, RequiresAdmin = admin,
+                   Excludes = excludes ?? Array.Empty<string>() };
 
     private static IReadOnlyList<CleanupLocation> Existing(params CleanupLocation[] locs)
         => locs.Where(l => SafetyGuard.IsSafe(l) && SafeExists(l.Path)).ToList();
@@ -215,7 +342,7 @@ public static class CleanupCatalog
         if (locs.Count == 0) return;
         list.Add(new()
         {
-            Id = "browser-" + id, Group = GroupBrowsers, Glyph = "\uE774", SelectedByDefault = true,
+            Id = "browser-" + id, Group = GroupBrowsers, Glyph = "IconGlobe", SelectedByDefault = true,
             Name = name + " cache",
             Description = "Cached web pages, images and scripts. Your passwords, history, cookies and bookmarks are not touched.",
             Note = $"Close {name} before cleaning. Files it has open are skipped.",
@@ -242,7 +369,7 @@ public static class CleanupCatalog
         if (existing.Count == 0) return;
         list.Add(new()
         {
-            Id = "dev-" + id, Group = GroupDev, Glyph = "\uE943", SelectedByDefault = false,
+            Id = "dev-" + id, Group = GroupDev, Glyph = "IconCode", SelectedByDefault = false,
             Name = name,
             Description = "Downloaded package cache. Packages are downloaded again the next time a project needs them.",
             Locations = existing,

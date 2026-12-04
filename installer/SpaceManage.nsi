@@ -1,10 +1,10 @@
-; SpaceManage installer (NSIS 3). Build: makensis -DVERSION=1.0.0 -DSRCDIR=..\publish SpaceManage.nsi
+; SpaceManage installer (NSIS 3). Build: makensis -DVERSION=1.1.0 -DSRCDIR=..\publish SpaceManage.nsi
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 
 !ifndef VERSION
-  !define VERSION "1.0.0"
+  !define VERSION "1.1.0"
 !endif
 !ifndef SRCDIR
   !define SRCDIR "..\publish"

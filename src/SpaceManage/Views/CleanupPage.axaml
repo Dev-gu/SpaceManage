@@ -1,0 +1,119 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SpaceManage.Views.CleanupPage">
+    <Grid RowDefinitions="Auto,*">
+        <StackPanel Margin="40,32,40,0">
+            <TextBlock Text="Cleanup recommendations" Classes="title"/>
+            <TextBlock Classes="intro" Text="Pick what to remove. Nothing is deleted until you confirm, and your personal files are never touched."/>
+
+            <Border Classes="card" Margin="0,20,0,0" Padding="18,14">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SelectedText}" Classes="strong"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0" Spacing="6">
+                            <TextBlock Text="{Binding StatusText}" Classes="caption"/>
+                            <TextBlock Classes="caption" Text="{Binding TotalText, StringFormat='· {0} found in total'}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                        <Button Classes="subtle" Command="{Binding SelectAllCommand}" Content="Select all"/>
+                        <Button Classes="subtle" Command="{Binding SelectNoneCommand}" Content="Select none"/>
+                        <Button Command="{Binding ScanCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource IconArrowClockwise}" Width="14" Height="14"/>
+                                <TextBlock Text="Scan again"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="accent" Command="{Binding CleanCommand}" MinWidth="150">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource IconDelete}" Width="14" Height="14"/>
+                                <TextBlock Text="{Binding CleanButtonText}"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <ProgressBar IsIndeterminate="True" Classes="thin" Margin="8,-2,8,0" IsVisible="{Binding IsBusy}"/>
+
+            <Border CornerRadius="4" Padding="16,12" Margin="0,12,0,0" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeBrush}"
+                    Background="{DynamicResource InfoBarSuccessBrush}" IsVisible="{Binding HasResult}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <PathIcon Data="{StaticResource IconCheckmarkCircle}" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,12,0"/>
+                    <TextBlock Grid.Column="1" Text="{Binding ResultText}" Classes="body" VerticalAlignment="Center"/>
+                    <Button Grid.Column="2" Classes="subtle" Command="{Binding DismissResultCommand}" Padding="8" Margin="8,-6,-8,-6" ToolTip.Tip="Dismiss">
+                        <PathIcon Data="{StaticResource IconDismiss}" Width="12" Height="12"/>
+                    </Button>
+                </Grid>
+            </Border>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" Margin="0,8,0,0">
+            <ItemsControl ItemsSource="{Binding Groups}" Margin="40,0,40,40">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Name}" Classes="section"/>
+                            <ItemsControl ItemsSource="{Binding Items}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Classes="card" Padding="0" Margin="0,0,0,4">
+                                            <StackPanel>
+                                                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="16,12,10,12" MinHeight="44">
+                                                    <Panel Margin="0,0,12,0" VerticalAlignment="Center">
+                                                        <CheckBox IsChecked="{Binding IsSelected}" IsVisible="{Binding CanSelect}"
+                                                                  ToolTip.Tip="Include in cleanup"/>
+                                                        <!-- Nothing to clean or not allowed: shown unticked and disabled. -->
+                                                        <CheckBox IsChecked="False" IsEnabled="False" IsVisible="{Binding CannotSelect}"/>
+                                                    </Panel>
+                                                    <PathIcon Grid.Column="1" Classes="big" Data="{Binding Glyph, Converter={StaticResource Icon}}" Margin="0,0,16,0"/>
+                                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,16,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Name}"/>
+                                                            <Border Classes="badge" IsVisible="{Binding NeedsAdmin}">
+                                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                                    <PathIcon Data="{StaticResource IconShield}" Width="11" Height="11"/>
+                                                                    <TextBlock Text="Administrator" FontSize="11"/>
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Description}" Classes="caption" Margin="0,2,0,0"/>
+                                                        <TextBlock Text="{Binding Note}" Classes="caption" Margin="0,2,0,0" FontStyle="Italic"
+                                                                   Foreground="{DynamicResource TextTertiaryBrush}" IsVisible="{Binding HasNote}"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" MinWidth="110" Margin="0,0,8,0">
+                                                        <TextBlock Text="{Binding SizeText}" HorizontalAlignment="Right" Classes="strong"/>
+                                                        <TextBlock Text="{Binding SubText}" Classes="caption" HorizontalAlignment="Right"
+                                                                   TextAlignment="Right" MaxWidth="220"/>
+                                                    </StackPanel>
+                                                    <ToggleButton Grid.Column="4" Classes="chevron" IsChecked="{Binding IsExpanded}"
+                                                                  IsVisible="{Binding HasLocations}" ToolTip.Tip="Show locations">
+                                                        <PathIcon Data="{StaticResource IconChevronDown}"/>
+                                                    </ToggleButton>
+                                                </Grid>
+                                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="68,8,16,10"
+                                                        IsVisible="{Binding IsExpanded}">
+                                                    <ItemsControl ItemsSource="{Binding Locations}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,2">
+                                                                    <TextBlock Text="{Binding Path}" Classes="caption" TextWrapping="NoWrap"
+                                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Path}"/>
+                                                                    <TextBlock Grid.Column="1" Text="{Binding Detail}" Classes="caption" VerticalAlignment="Center" Margin="12,0"/>
+                                                                    <Button Grid.Column="2" Classes="subtle link" Content="Open" Command="{Binding OpenCommand}"/>
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -25,13 +25,14 @@ public sealed class HomeViewModel : ObservableObject
     public RelayCommand ReviewCommand { get; }
     public RelayCommand LargeFilesCommand { get; }
     public RelayCommand RefreshCommand { get; }
+    public string VolumesHeader => Platform.IsWindows ? "Drives" : "Disks";
 
     public HomeViewModel(MainViewModel main)
     {
         _main = main;
         ReviewCommand = new RelayCommand(() => _main.SelectedPage = Page.Cleanup);
         LargeFilesCommand = new RelayCommand(() => _main.SelectedPage = Page.LargeFiles);
-        RefreshCommand = new RelayCommand(async () => { RefreshDrives(); await _main.Cleanup.ScanAsync(); }, () => !_main.Cleanup.IsBusy);
+        RefreshCommand = RelayCommand.Async(async () => { RefreshDrives(); await _main.Cleanup.ScanAsync(); }, () => !_main.Cleanup.IsBusy);
         _main.Cleanup.PropertyChanged += OnCleanupChanged;
     }
 
@@ -44,35 +45,7 @@ public sealed class HomeViewModel : ObservableObject
     public void RefreshDrives()
     {
         Drives.Clear();
-        foreach (var d in GetFixedDrives())
-        {
-            Drives.Add(new DriveViewModel
-            {
-                Root = d.Name,
-                Title = $"{SafeLabel(d)} ({d.Name.TrimEnd('\\')})",
-                Total = d.TotalSize,
-                Free = d.AvailableFreeSpace,
-            });
-        }
-    }
-
-    private static string SafeLabel(DriveInfo d)
-    {
-        try { return string.IsNullOrWhiteSpace(d.VolumeLabel) ? "Local Disk" : d.VolumeLabel; }
-        catch { return "Local Disk"; }
-    }
-
-    public static List<DriveInfo> GetFixedDrives()
-    {
-        var result = new List<DriveInfo>();
-        foreach (var d in DriveInfo.GetDrives())
-        {
-            try
-            {
-                if (d.DriveType == DriveType.Fixed && d.IsReady && d.TotalSize > 0) result.Add(d);
-            }
-            catch { }
-        }
-        return result;
+        foreach (var v in Storage.Volumes())
+            Drives.Add(new DriveViewModel { Root = v.Root, Title = v.Title, Total = v.Total, Free = v.Free });
     }
 }

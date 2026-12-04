@@ -1,32 +1,27 @@
 using System.Globalization;
-using System.Windows;
-using System.Windows.Data;
+using Avalonia;
+using Avalonia.Data;
+using Avalonia.Data.Converters;
+using Avalonia.Media;
 
 namespace SpaceManage;
-
-public sealed class InverseBoolToVisibilityConverter : IValueConverter
-{
-    public object Convert(object value, Type t, object p, CultureInfo c) => value is true ? Visibility.Collapsed : Visibility.Visible;
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
-}
-
-public sealed class NullToVisibilityConverter : IValueConverter
-{
-    public object Convert(object? value, Type t, object p, CultureInfo c)
-        => value == null || value is string { Length: 0 } ? Visibility.Collapsed : Visibility.Visible;
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => throw new NotSupportedException();
-}
-
-public sealed class InverseBoolConverter : IValueConverter
-{
-    public object Convert(object value, Type t, object p, CultureInfo c) => value is not true;
-    public object ConvertBack(object value, Type t, object p, CultureInfo c) => value is not true;
-}
 
 /// <summary>Two-way binding of an enum property to RadioButton.IsChecked.</summary>
 public sealed class EnumEqualsConverter : IValueConverter
 {
-    public object Convert(object? value, Type t, object? p, CultureInfo c) => value?.ToString() == p?.ToString();
-    public object ConvertBack(object value, Type t, object p, CultureInfo c)
-        => value is true ? Enum.Parse(t, p.ToString()!) : Binding.DoNothing;
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value?.ToString() == parameter?.ToString();
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is true && parameter != null ? Enum.Parse(targetType, parameter.ToString()!) : BindingOperations.DoNothing;
+}
+
+/// <summary>Turns an icon name like "IconDelete" into the geometry defined in Themes/Icons.axaml.</summary>
+public sealed class IconConverter : IValueConverter
+{
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is string key && Application.Current!.TryGetResource(key, null, out var g) && g is Geometry geo ? geo : null;
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => throw new NotSupportedException();
 }

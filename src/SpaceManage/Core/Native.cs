@@ -46,18 +46,4 @@ internal static class Native
     public const ushort FOF_NOCONFIRMATION = 0x0010;
     public const ushort FOF_ALLOWUNDO = 0x0040;
     public const ushort FOF_WANTNUKEWARNING = 0x4000;
-
-    // ---- Window chrome (Mica / dark title bar) ----
-    [DllImport("dwmapi.dll")]
-    public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
-
-    [StructLayout(LayoutKind.Sequential)]
-    public struct MARGINS { public int Left, Right, Top, Bottom; }
-
-    [DllImport("dwmapi.dll")]
-    public static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref MARGINS margins);
-
-    public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
-    public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
-    public const int DWMSBT_MAINWINDOW = 2; // Mica
 }

@@ -11,7 +11,7 @@ public readonly record struct FileEntry(string FullPath, long Length, DateTime L
 public static class FileWalker
 {
     public static IEnumerable<FileEntry> Files(string root, string pattern, bool recursive, CancellationToken ct,
-        Func<string, bool>? skipDirectoryNamed = null)
+        Func<string, bool>? skipDirectory = null)
     {
         if (!Directory.Exists(root)) yield break;
 
@@ -37,7 +37,7 @@ public static class FileWalker
                 },
                 ShouldRecursePredicate = (ref FileSystemEntry x) =>
                     (x.Attributes & FileAttributes.ReparsePoint) == 0 &&
-                    (skipDirectoryNamed == null || !skipDirectoryNamed(x.FileName.ToString())),
+                    (skipDirectory == null || !skipDirectory(x.ToFullPath())),
             }.GetEnumerator();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -59,7 +59,7 @@ public static class FileWalker
     }
 
     /// <summary>Sub-directories (not following reparse points), deepest first. The root itself is not returned.</summary>
-    public static List<string> DirectoriesDeepestFirst(string root, CancellationToken ct)
+    public static List<string> DirectoriesDeepestFirst(string root, CancellationToken ct, Func<string, bool>? skipDirectory = null)
     {
         var result = new List<string>();
         if (!Directory.Exists(root)) return result;
@@ -71,14 +71,24 @@ public static class FileWalker
                 ShouldIncludePredicate = (ref FileSystemEntry x) =>
                 {
                     ct.ThrowIfCancellationRequested();
-                    return x.IsDirectory && (x.Attributes & FileAttributes.ReparsePoint) == 0;
+                    return x.IsDirectory && (x.Attributes & FileAttributes.ReparsePoint) == 0 &&
+                           (skipDirectory == null || !skipDirectory(x.ToFullPath()));
                 },
-                ShouldRecursePredicate = (ref FileSystemEntry x) => (x.Attributes & FileAttributes.ReparsePoint) == 0,
+                ShouldRecursePredicate = (ref FileSystemEntry x) => (x.Attributes & FileAttributes.ReparsePoint) == 0 &&
+                    (skipDirectory == null || !skipDirectory(x.ToFullPath())),
             };
             result.AddRange(dirs);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         result.Sort((a, b) => b.Length.CompareTo(a.Length));
         return result;
+    }
+
+    /// <summary>False if the folder exists but we may not list it (e.g. macOS privacy protection).</summary>
+    public static bool CanRead(string dir)
+    {
+        try { using var e = Directory.EnumerateFileSystemEntries(dir).GetEnumerator(); e.MoveNext(); return true; }
+        catch (UnauthorizedAccessException) { return false; }
+        catch { return true; }
     }
 }

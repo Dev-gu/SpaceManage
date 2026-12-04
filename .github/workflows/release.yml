@@ -12,8 +12,24 @@ on:
 permissions:
   contents: write
 
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  AVALONIA_TELEMETRY_OPTOUT: 1
+
 jobs:
-  build:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; else V="1.1.0"; fi
+          echo "Building version $V"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,34 +41,61 @@ jobs:
       - name: Install NSIS
         run: sudo apt-get update && sudo apt-get install -y nsis
 
-      - name: Version
-        id: ver
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; else V="1.0.0"; fi
-          echo "Building version $V"
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-
       - name: Publish exe (self-contained, single file)
-        run: dotnet publish src/SpaceManage/SpaceManage.csproj -c Release -o publish -p:Version=${{ steps.ver.outputs.version }}
+        run: dotnet publish src/SpaceManage/SpaceManage.csproj -c Release -r win-x64 -o publish -p:Version=${{ needs.version.outputs.version }}
 
       - name: Build installer
         working-directory: installer
-        run: makensis -V2 -DVERSION=${{ steps.ver.outputs.version }} -DSRCDIR=../publish -DOUTFILE=../publish/SpaceManage-Setup.exe SpaceManage.nsi
+        run: makensis -V2 -DVERSION=${{ needs.version.outputs.version }} -DSRCDIR=../publish -DOUTFILE=../publish/SpaceManage-Setup.exe SpaceManage.nsi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SpaceManage
+          name: windows
           path: |
             publish/SpaceManage-Setup.exe
             publish/SpaceManage.exe
 
-      - name: Create GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+  mac:
+    needs: version
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build .app and .dmg
+        run: bash packaging/macos/build-mac.sh ${{ matrix.rid }} ${{ needs.version.outputs.version }} publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.rid }}
+          path: publish/*.dmg
+
+  release:
+    needs: [version, windows, mac]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - run: ls -la dist
+
+      - name: Attach downloads to the GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: SpaceManage ${{ steps.ver.outputs.version }}
+          name: SpaceManage ${{ needs.version.outputs.version }}
           generate_release_notes: true
           files: |
-            publish/SpaceManage-Setup.exe
-            publish/SpaceManage.exe
+            dist/SpaceManage-Setup.exe
+            dist/SpaceManage.exe
+            dist/SpaceManage-mac-apple-silicon.dmg
+            dist/SpaceManage-mac-intel.dmg

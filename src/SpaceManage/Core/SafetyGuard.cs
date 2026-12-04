@@ -7,10 +7,11 @@ namespace SpaceManage.Core;
 public static class SafetyGuard
 {
     private static readonly HashSet<string> Forbidden = BuildForbidden();
+    private static StringComparer Cmp => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private static HashSet<string> BuildForbidden()
     {
-        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var set = new HashSet<string>(Cmp);
         void Add(string? p) { if (!string.IsNullOrWhiteSpace(p)) set.Add(Normalize(p)); }
         foreach (var f in new[]
         {
@@ -24,17 +25,31 @@ public static class SafetyGuard
         {
             try { Add(Environment.GetFolderPath(f)); } catch { }
         }
-        try { Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")); } catch { }
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        foreach (var sub in new[] { "Downloads", "Library", "Library/Application Support", "Library/Mobile Documents",
+                                     "Library/Containers", "Library/Group Containers", "Pictures", "Movies", "Music", "Documents", "Desktop" })
+            try { Add(Path.Combine(home, sub)); } catch { }
+        if (!OperatingSystem.IsWindows())
+            foreach (var p in new[] { "/", "/System", "/Library", "/Applications", "/Users", "/home", "/usr", "/bin", "/sbin",
+                                       "/private", "/var", "/etc", "/opt", "/Volumes" })
+                Add(p);
         var win = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        Add(Path.Combine(win, "SoftwareDistribution"));
-        Add(Path.Combine(win, "WinSxS"));
-        Add(Path.Combine(win, "Installer"));
+        if (!string.IsNullOrEmpty(win))
+        {
+            Add(Path.Combine(win, "SoftwareDistribution"));
+            Add(Path.Combine(win, "WinSxS"));
+            Add(Path.Combine(win, "Installer"));
+        }
         var users = Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         Add(users);
         return set;
     }
 
-    private static string Normalize(string p) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p));
+    private static string Normalize(string p)
+    {
+        var full = Path.GetFullPath(p);
+        return full.Length > 1 ? Path.TrimEndingDirectorySeparator(full) : full;
+    }
 
     /// <summary>
     /// A location is safe if it is a dedicated cache/temp folder, or if it only matches specific

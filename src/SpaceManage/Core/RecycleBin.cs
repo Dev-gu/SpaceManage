@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace SpaceManage.Core;
 
+/// <summary>Windows Recycle Bin (shell API). On macOS/Linux the Trash is a normal folder location in the catalog.</summary>
 public static class RecycleBin
 {
     public static (long Bytes, long Items) Query()
@@ -15,7 +16,6 @@ public static class RecycleBin
     {
         int hr = Native.SHEmptyRecycleBin(IntPtr.Zero, null,
             Native.SHERB_NOCONFIRMATION | Native.SHERB_NOPROGRESSUI | Native.SHERB_NOSOUND);
-        // S_OK, or E_UNEXPECTED (0x8000FFFF) when the bin is already empty
-        return hr == 0 || hr == unchecked((int)0x8000FFFF);
+        return hr == 0 || hr == unchecked((int)0x8000FFFF); // E_UNEXPECTED = already empty
     }
 }

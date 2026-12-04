@@ -19,16 +19,21 @@ public static class CleanupScanner
             ct.ThrowIfCancellationRequested();
             if (loc.RequiresAdmin && !elevated)
             {
-                results.Add(new LocationMeasurement(loc, 0, 0, Blocked: true));
+                results.Add(new LocationMeasurement(loc, 0, 0, BlockReason.NeedsAdmin));
+                continue;
+            }
+            if (!FileWalker.CanRead(loc.Path))
+            {
+                results.Add(new LocationMeasurement(loc, 0, 0, BlockReason.NoAccess));
                 continue;
             }
             long b = 0, n = 0;
-            foreach (var f in FileWalker.Files(loc.Path, loc.Pattern, loc.Recursive, ct))
+            foreach (var f in FileWalker.Files(loc.Path, loc.Pattern, loc.Recursive, ct, Skipper(loc)))
             {
                 if (!OldEnough(f, loc, now)) continue;
                 b += f.Length; n++;
             }
-            results.Add(new LocationMeasurement(loc, b, n, Blocked: false));
+            results.Add(new LocationMeasurement(loc, b, n, BlockReason.None));
             total += b; files += n;
         }
         return new CategoryMeasurement(total, files, results);
@@ -54,11 +59,11 @@ public static class CleanupScanner
             // Note which sub-folders were already old before we start (deleting files updates their timestamps).
             var tidy = loc.Recursive && loc.Pattern == "*";
             var oldDirs = tidy
-                ? FileWalker.DirectoriesDeepestFirst(loc.Path, ct).Where(d => IsOldDir(d, loc.MinAge, now)).ToList()
+                ? FileWalker.DirectoriesDeepestFirst(loc.Path, ct, Skipper(loc)).Where(d => IsOldDir(d, loc.MinAge, now)).ToList()
                 : new List<string>();
 
             // Materialise first so deleting does not disturb the enumeration.
-            var files = FileWalker.Files(loc.Path, loc.Pattern, loc.Recursive, ct).Where(f => OldEnough(f, loc, now)).ToList();
+            var files = FileWalker.Files(loc.Path, loc.Pattern, loc.Recursive, ct, Skipper(loc)).Where(f => OldEnough(f, loc, now)).ToList();
             foreach (var f in files)
             {
                 ct.ThrowIfCancellationRequested();
@@ -90,6 +95,14 @@ public static class CleanupScanner
             }
         }
         return new CleanResult(freed, deleted, skipped);
+    }
+
+    private static Func<string, bool>? Skipper(CleanupLocation loc)
+    {
+        if (loc.Excludes.Count == 0) return null;
+        var set = new HashSet<string>(loc.Excludes.Select(e => Path.TrimEndingDirectorySeparator(e)),
+            Platform.IsWindows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        return set.Contains;
     }
 
     private static bool IsOldDir(string dir, TimeSpan minAge, DateTime nowUtc)

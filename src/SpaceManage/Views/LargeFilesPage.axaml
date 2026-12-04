@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SpaceManage.Views.LargeFilesPage">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <StackPanel Margin="40,32,40,0">
+            <TextBlock Text="Large files" Classes="title"/>
+            <TextBlock Classes="intro" Text="{Binding Intro}"/>
+
+            <Border Classes="card" Margin="0,20,0,0" Padding="18,14">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="90,*">
+                        <TextBlock Text="{Binding LocationsLabel}" Classes="caption" VerticalAlignment="Center"/>
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Drives}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ToggleButton Classes="chip" IsChecked="{Binding IsSelected}" Margin="0,0,6,4"
+                                                  Content="{Binding Label}" ToolTip.Tip="{Binding Detail}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*,Auto">
+                        <TextBlock Text="Larger than" Classes="caption" VerticalAlignment="Center"/>
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding MinSizes}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Classes="chip" GroupName="MinSize" IsChecked="{Binding IsSelected}" Margin="0,0,6,4"
+                                                 Content="{Binding Label}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <Button Command="{Binding StopCommand}" IsVisible="{Binding IsSearching}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource IconStop}" Width="14" Height="14"/>
+                                    <TextBlock Text="Stop"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="accent" Command="{Binding SearchCommand}" MinWidth="120">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource IconSearch}" Width="14" Height="14"/>
+                                    <TextBlock Text="Search"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <ProgressBar IsIndeterminate="True" Classes="thin" Margin="8,-2,8,0" IsVisible="{Binding IsSearching}"/>
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,16,0,8">
+                <TextBlock Text="{Binding StatusText}" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBox Grid.Column="1" Width="260" Watermark="Filter by name or folder" Text="{Binding Filter}"
+                         IsVisible="{Binding HasResults}"/>
+            </Grid>
+        </StackPanel>
+
+        <Panel Grid.Row="1" Margin="40,0,40,12">
+            <Border Classes="card" Padding="0" IsVisible="{Binding HasResults}">
+                <ListBox Classes="plain" ItemsSource="{Binding ResultsView}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnDefinitions="Auto,Auto,*,110,90,100,Auto" Margin="12,6,8,6">
+                                <Panel Width="32" VerticalAlignment="Center">
+                                    <CheckBox IsChecked="{Binding IsSelected}" IsVisible="{Binding CanDelete}" ToolTip.Tip="Select"/>
+                                    <PathIcon Data="{StaticResource IconLockClosed}" Width="14" Height="14" HorizontalAlignment="Left" Margin="4,0,0,0"
+                                              Foreground="{DynamicResource TextTertiaryBrush}"
+                                              IsVisible="{Binding IsProtected}" ToolTip.Tip="{Binding ProtectedReason}"/>
+                                </Panel>
+                                <PathIcon Grid.Column="1" Data="{Binding Glyph, Converter={StaticResource Icon}}" Width="18" Height="18" Margin="4,0,14,0"/>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"/>
+                                    <TextBlock Text="{Binding Folder}" Classes="caption" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Folder}"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="3" Text="{Binding TypeText}" Classes="caption" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="4" Text="{Binding ModifiedText}" Classes="caption" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="5" Text="{Binding SizeText}" Classes="strong" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                <Button Grid.Column="6" Classes="subtle" Command="{Binding ShowCommand}" Padding="8" Margin="10,0,0,0"
+                                        ToolTip.Tip="Show in folder" VerticalAlignment="Center">
+                                    <PathIcon Data="{StaticResource IconFolderOpen}" Width="14" Height="14"/>
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+            <StackPanel IsVisible="{Binding ShowEmptyState}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                <PathIcon Data="{StaticResource IconSearch}" Width="40" Height="40" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                <TextBlock Text="Pick where to look and press Search." Classes="caption" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Panel>
+
+        <Border Grid.Row="2" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="40,12"
+                IsVisible="{Binding HasSelection}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding SelectionText}" Classes="strong" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <Button Classes="subtle" Content="Clear selection" Command="{Binding ClearSelectionCommand}"/>
+                    <Button Classes="danger" Command="{Binding DeleteSelectedCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource IconDelete}" Width="14" Height="14"/>
+                            <TextBlock Text="{Binding DeleteButtonText}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

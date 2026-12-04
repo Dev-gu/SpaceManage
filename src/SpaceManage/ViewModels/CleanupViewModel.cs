@@ -25,6 +25,7 @@ public sealed class CategoryViewModel : ObservableObject
     private CategoryState _state = CategoryState.Scanning;
     private bool _allBlocked;
     private bool _someBlocked;
+    private bool _noAccess;
     private string? _resultText;
 
     public CleanupDefinition Definition { get; }
@@ -45,7 +46,7 @@ public sealed class CategoryViewModel : ObservableObject
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
     public bool IsExpanded { get => _isExpanded; set => Set(ref _isExpanded, value); }
 
-    public long Bytes { get => _bytes; private set { Set(ref _bytes, value); OnPropertyChanged(nameof(SizeText)); OnPropertyChanged(nameof(CanSelect)); } }
+    public long Bytes { get => _bytes; private set { Set(ref _bytes, value); OnPropertyChanged(nameof(SizeText)); OnPropertyChanged(nameof(CanSelect)); OnPropertyChanged(nameof(CannotSelect)); } }
     public long Files { get => _files; private set => Set(ref _files, value); }
 
     public CategoryState State
@@ -58,23 +59,26 @@ public sealed class CategoryViewModel : ObservableObject
             OnPropertyChanged(nameof(IsWorking));
             OnPropertyChanged(nameof(SizeText));
             OnPropertyChanged(nameof(CanSelect));
+            OnPropertyChanged(nameof(CannotSelect));
             OnPropertyChanged(nameof(SubText));
         }
     }
 
     public bool IsScanning => State == CategoryState.Scanning;
     public bool IsWorking => State is CategoryState.Scanning or CategoryState.Cleaning;
-    public bool NeedsAdmin => _allBlocked;
+    public bool NeedsAdmin => _allBlocked && !_noAccess;
     public bool PartlyNeedsAdmin => _someBlocked && !_allBlocked;
 
     /// <summary>Selectable only when there is something to clean that we are allowed to clean.</summary>
     public bool CanSelect => State == CategoryState.Ready && Bytes > 0 && !_allBlocked;
+    public bool CannotSelect => !CanSelect;
     public bool WillClean => CanSelect && IsSelected;
 
     public string SizeText => State switch
     {
         CategoryState.Scanning => "Scanning…",
         CategoryState.Cleaning => "Cleaning…",
+        _ when _noAccess => "No access",
         _ when _allBlocked => "Needs admin",
         _ => Bytes == 0 ? "Clean" : Format.Size(Bytes),
     };
@@ -86,6 +90,7 @@ public sealed class CategoryViewModel : ObservableObject
             if (_resultText != null) return _resultText;
             if (State == CategoryState.Scanning) return "";
             if (Definition.Kind == CleanupKind.RecycleBin) return Format.Count(Files, "item", "items");
+            if (_noAccess) return Platform.IsMac ? "Allow Full Disk Access to include this" : "Can't read this folder";
             if (_allBlocked) return "Restart as administrator to scan this";
             if (Files == 0) return "Nothing to clean";
             return Format.Count(Files, "file", "files") + (PartlyNeedsAdmin ? " · some locations need admin" : "");
@@ -101,11 +106,12 @@ public sealed class CategoryViewModel : ObservableObject
             {
                 Path = l.Location.Pattern == "*" ? l.Location.Path : System.IO.Path.Combine(l.Location.Path, l.Location.Pattern),
                 Folder = l.Location.Path,
-                Detail = l.Blocked ? "Needs admin" : Format.Size(l.Bytes),
+                Detail = l.Block switch { BlockReason.NeedsAdmin => "Needs admin", BlockReason.NoAccess => "No access", _ => Format.Size(l.Bytes) },
                 Blocked = l.Blocked,
             });
         }
         _allBlocked = m.Locations.Count > 0 && m.Locations.All(l => l.Blocked);
+        _noAccess = m.Locations.Count > 0 && m.Locations.All(l => l.Block == BlockReason.NoAccess);
         _someBlocked = m.Locations.Any(l => l.Blocked);
         if (!keepResult) _resultText = null;
         Files = m.Files;
@@ -116,6 +122,7 @@ public sealed class CategoryViewModel : ObservableObject
         OnPropertyChanged(nameof(PartlyNeedsAdmin));
         OnPropertyChanged(nameof(SubText));
         OnPropertyChanged(nameof(CanSelect));
+        OnPropertyChanged(nameof(CannotSelect));
     }
 
     public void SetResult(CleanResult r)
@@ -281,8 +288,9 @@ public sealed class CleanupViewModel : ObservableObject
 
         var lines = selected.Select(c => new DialogLine(c.Name, Format.Size(c.Bytes))).ToList();
         bool hasRecycle = selected.Any(c => c.Definition.Kind == CleanupKind.RecycleBin);
+        hasRecycle |= selected.Any(c => c.Definition.Id == "trash");
         string footnote = "Files that are in use right now are skipped. Your documents, photos and other personal files are never touched."
-                          + (hasRecycle ? " Emptying the Recycle Bin can't be undone." : "");
+                          + (hasRecycle ? $" Emptying the {Platform.TrashName} can't be undone." : "");
         bool ok = await _dialog.ShowAsync(
             "Delete these files?",
             "SpaceManage will permanently delete the following cache and temporary files.",

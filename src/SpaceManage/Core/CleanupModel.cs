@@ -12,6 +12,8 @@ public sealed class CleanupLocation
     /// <summary>Only files not modified for at least this long are touched (protects files that are in use right now).</summary>
     public TimeSpan MinAge { get; init; } = TimeSpan.Zero;
     public bool RequiresAdmin { get; init; }
+    /// <summary>Sub-folders (full paths) to leave alone, e.g. ones that have their own category.</summary>
+    public IReadOnlyList<string> Excludes { get; init; } = Array.Empty<string>();
 }
 
 public sealed class CleanupDefinition
@@ -20,7 +22,7 @@ public sealed class CleanupDefinition
     public required string Name { get; init; }
     public required string Description { get; init; }
     public required string Group { get; init; }
-    public string Glyph { get; init; } = "\uE74D";
+    public string Glyph { get; init; } = "IconDelete";
     /// <summary>Extra advice shown on the card, e.g. "Close Chrome first".</summary>
     public string? Note { get; init; }
     public bool SelectedByDefault { get; init; }
@@ -28,7 +30,12 @@ public sealed class CleanupDefinition
     public IReadOnlyList<CleanupLocation> Locations { get; init; } = Array.Empty<CleanupLocation>();
 }
 
-public sealed record LocationMeasurement(CleanupLocation Location, long Bytes, long Files, bool Blocked);
+public enum BlockReason { None, NeedsAdmin, NoAccess }
+
+public sealed record LocationMeasurement(CleanupLocation Location, long Bytes, long Files, BlockReason Block)
+{
+    public bool Blocked => Block != BlockReason.None;
+}
 
 public sealed record CategoryMeasurement(long Bytes, long Files, IReadOnlyList<LocationMeasurement> Locations);
 

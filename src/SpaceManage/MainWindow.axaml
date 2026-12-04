@@ -1,0 +1,126 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:SpaceManage.ViewModels"
+        xmlns:views="using:SpaceManage.Views"
+        x:Class="SpaceManage.MainWindow"
+        Title="SpaceManage" Width="1120" Height="760" MinWidth="860" MinHeight="580"
+        WindowStartupLocation="CenterScreen" Icon="/Assets/app.ico"
+        TransparencyLevelHint="Mica, AcrylicBlur, None"
+        Background="Transparent"
+        Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14">
+    <Window.DataTemplates>
+        <DataTemplate DataType="vm:HomeViewModel"><views:HomePage/></DataTemplate>
+        <DataTemplate DataType="vm:CleanupViewModel"><views:CleanupPage/></DataTemplate>
+        <DataTemplate DataType="vm:LargeFilesViewModel"><views:LargeFilesPage/></DataTemplate>
+    </Window.DataTemplates>
+
+    <Panel>
+        <!-- Solid background when the OS can't give us Mica/Acrylic -->
+        <Border Name="SolidBackground" Background="{DynamicResource WindowBackgroundBrush}" IsVisible="False"/>
+
+        <Grid ColumnDefinitions="248,*">
+            <!-- ===== Navigation pane ===== -->
+            <DockPanel Margin="6,10,6,10">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,6,0,18" Spacing="12">
+                    <Image Source="/Assets/app.png" Width="20" Height="20" RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                    <TextBlock Text="SpaceManage" FontSize="13" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <Panel DockPanel.Dock="Bottom" Margin="4,0,4,4">
+                    <Button Classes="subtle" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8"
+                            Command="{Binding RestartAsAdminCommand}" IsVisible="{Binding CanElevate}"
+                            ToolTip.Tip="Unlock Windows temporary files, Windows Update downloads and other system-wide locations.">
+                        <StackPanel Orientation="Horizontal" Spacing="14">
+                            <PathIcon Data="{StaticResource IconShield}" VerticalAlignment="Center"/>
+                            <StackPanel>
+                                <TextBlock Text="Restart as administrator" FontSize="13"/>
+                                <TextBlock Text="Cleans more system files" Classes="caption"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Button>
+                    <StackPanel Orientation="Horizontal" Margin="10,8" Spacing="14" IsVisible="{Binding IsElevated}">
+                        <PathIcon Data="{StaticResource IconShieldCheckmark}" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center"/>
+                        <StackPanel>
+                            <TextBlock Text="Running as administrator" FontSize="13"/>
+                            <TextBlock Text="System locations unlocked" Classes="caption"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Panel>
+
+                <StackPanel>
+                    <RadioButton Classes="nav" GroupName="Nav"
+                                 IsChecked="{Binding SelectedPage, Converter={StaticResource EnumEquals}, ConverterParameter=Home}">
+                        <StackPanel Orientation="Horizontal" Spacing="14">
+                            <PathIcon Data="{StaticResource IconHome}"/><TextBlock Text="Home" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Classes="nav" GroupName="Nav"
+                                 IsChecked="{Binding SelectedPage, Converter={StaticResource EnumEquals}, ConverterParameter=Cleanup}">
+                        <StackPanel Orientation="Horizontal" Spacing="14">
+                            <PathIcon Data="{StaticResource IconBroom}"/><TextBlock Text="Cleanup" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Classes="nav" GroupName="Nav"
+                                 IsChecked="{Binding SelectedPage, Converter={StaticResource EnumEquals}, ConverterParameter=LargeFiles}">
+                        <StackPanel Orientation="Horizontal" Spacing="14">
+                            <PathIcon Data="{StaticResource IconSearch}"/><TextBlock Text="Large files" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- ===== Content layer ===== -->
+            <Border Grid.Column="1" Background="{DynamicResource LayerBrush}" BorderBrush="{DynamicResource LayerStrokeBrush}"
+                    BorderThickness="1,1,0,0" CornerRadius="8,0,0,0" ClipToBounds="True">
+                <ContentControl Content="{Binding CurrentPage}"/>
+            </Border>
+        </Grid>
+
+        <!-- ===== Content dialog ===== -->
+        <Panel DataContext="{Binding Dialog}" IsVisible="{Binding IsOpen}">
+            <Border Background="{DynamicResource SmokeBrush}"/>
+            <Border Width="500" VerticalAlignment="Center" HorizontalAlignment="Center" CornerRadius="8"
+                    Background="{DynamicResource DialogBrush}" BorderBrush="{DynamicResource CardStrokeBrush}" BorderThickness="1"
+                    BoxShadow="0 8 32 0 #48000000">
+                <Grid RowDefinitions="*,Auto">
+                    <StackPanel Margin="24,22,24,22">
+                        <TextBlock Text="{Binding Title}" Classes="subtitle"/>
+                        <TextBlock Text="{Binding Message}" Classes="body" Margin="0,12,0,0"/>
+                        <Border Classes="card" Padding="14,8" Margin="0,16,0,0" IsVisible="{Binding HasLines}">
+                            <StackPanel>
+                                <ItemsControl ItemsSource="{Binding Lines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Margin="0,4,0,0"
+                                        Padding="0,6,0,2" IsVisible="{Binding HasTotal}">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding Total.Label}" Classes="strong"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Total.Value}" Classes="strong"/>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{Binding Footnote}" Classes="caption" Margin="0,14,0,0" IsVisible="{Binding HasFootnote}"/>
+                    </StackPanel>
+                    <Border Grid.Row="1" Background="{DynamicResource DialogFooterBrush}" CornerRadius="0,0,8,8"
+                            BorderBrush="{DynamicResource CardStrokeBrush}" BorderThickness="0,1,0,0" Padding="24">
+                        <Grid ColumnDefinitions="*,8,*">
+                            <Button Name="PrimaryButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                    Content="{Binding PrimaryText}" Command="{Binding PrimaryCommand}"
+                                    Classes.accent="{Binding !IsDestructive}" Classes.danger="{Binding IsDestructive}"/>
+                            <Button Name="CloseButton" Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                    Content="{Binding CloseText}" Command="{Binding CloseCommand}" IsCancel="True"/>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+        </Panel>
+    </Panel>
+</Window>

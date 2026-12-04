@@ -1,4 +1,5 @@
-using System.Windows;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
 using SpaceManage.Core;
 
 namespace SpaceManage.ViewModels;
@@ -15,6 +16,7 @@ public sealed class MainViewModel : ObservableObject
     public LargeFilesViewModel LargeFiles { get; }
 
     public bool IsElevated => Elevation.IsElevated;
+    public bool CanElevate => Elevation.CanElevate;
     public RelayCommand RestartAsAdminCommand { get; }
     public RelayCommand NavigateCommand { get; }
 
@@ -23,7 +25,8 @@ public sealed class MainViewModel : ObservableObject
         Cleanup = new CleanupViewModel(Dialog);
         LargeFiles = new LargeFilesViewModel(Dialog);
         Home = new HomeViewModel(this);
-        RestartAsAdminCommand = new RelayCommand(RestartAsAdmin, () => !IsElevated && !Cleanup.IsCleaning);
+        RestartAsAdminCommand = RelayCommand.Async(RestartAsAdmin, () => CanElevate && !Cleanup.IsCleaning);
+        RelayCommand.ErrorHandler = msg => _ = Dialog.ShowAsync("Something went wrong", msg, "OK", "Close");
         NavigateCommand = new RelayCommand(p => { if (p is Page pg) SelectedPage = pg; else if (p is string s && Enum.TryParse<Page>(s, out var parsed)) SelectedPage = parsed; });
     }
 
@@ -40,7 +43,7 @@ public sealed class MainViewModel : ObservableObject
         _ => Home,
     };
 
-    private async void RestartAsAdmin()
+    private async Task RestartAsAdmin()
     {
         if (LargeFiles.IsSearching) LargeFiles.StopCommand.Execute(null);
         bool ok = await Dialog.ShowAsync("Restart as administrator?",
@@ -48,7 +51,9 @@ public sealed class MainViewModel : ObservableObject
             "Windows will ask for permission, then SpaceManage reopens with access to them.",
             "Restart", "Not now");
         if (!ok) return;
-        if (Elevation.RestartElevated()) Application.Current.Shutdown();
+        if (Elevation.RestartElevated() &&
+            Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime life)
+            life.Shutdown();
     }
 
     public void Start()
