@@ -24,7 +24,7 @@ jobs:
     steps:
       - id: ver
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; else V="1.1.0"; fi
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; else V="1.2.0"; fi
           echo "Building version $V"
           echo "version=$V" >> "$GITHUB_OUTPUT"
 

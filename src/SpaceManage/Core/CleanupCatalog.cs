@@ -18,6 +18,8 @@ public static class CleanupCatalog
     private static string WinDir => Environment.GetFolderPath(Environment.SpecialFolder.Windows);
     private static string ProgramData => Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
     private static string Profile => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    private static string LocalLow => Path.Combine(Profile, @"AppData\LocalLow");
+    private static string ProgramFiles => Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
 
     public static IReadOnlyList<CleanupDefinition> Build() => Platform.IsWindows ? BuildWindows() : BuildUnix();
 
@@ -115,7 +117,8 @@ public static class CleanupCatalog
             Locations = Existing(
                 Loc(Path.Combine(Local, "CrashDumps")),
                 Loc(Path.Combine(WinDir, "Minidump"), admin: true),
-                Loc(WinDir, "MEMORY.DMP", recursive: false, admin: true)),
+                Loc(WinDir, "MEMORY.DMP", recursive: false, admin: true),
+                Loc(Path.Combine(Local, @"Overwolf\CrashDumps"))),
         });
 
         // ---------------- Browsers ----------------
@@ -154,8 +157,50 @@ public static class CleanupCatalog
                 Loc(Path.Combine(Roaming, @"Adobe\Common\Media Cache"))),
         });
 
+        AddApp(list, new CleanupDefinition
+        {
+            Id = "app-nvidia-old-drivers", Group = GroupApps, Glyph = "IconArrowDownload", SelectedByDefault = true,
+            Name = "Old NVIDIA driver installers",
+            Description = "Driver installers the NVIDIA app downloaded for earlier updates, plus their unpacked copies. The newest one is kept.",
+            Note = "Each old driver takes 3 to 4 GB. You can still download any driver again from NVIDIA.",
+            Locations = NvidiaOldDrivers(),
+        });
+        AddApp(list, new CleanupDefinition
+        {
+            Id = "app-nvidia-legacy-downloader", Group = GroupApps, Glyph = "IconArrowDownload", SelectedByDefault = true,
+            Name = "NVIDIA GeForce Experience downloads",
+            Description = "Driver downloads left behind by GeForce Experience, which the NVIDIA app replaced.",
+            Locations = NvidiaLegacyDownloads(),
+        });
+        AddApp(list, new CleanupDefinition
+        {
+            Id = "app-ubisoft-patches", Group = GroupApps, Glyph = "IconArrowSync", SelectedByDefault = true,
+            Name = "Old Ubisoft Connect updates",
+            Description = "Launcher update packages Ubisoft Connect keeps after installing them. The newest one is kept.",
+            Locations = KeepNewestNumbered(Path.Combine(ProgramData, @"Ubisoft\Ubisoft Game Launcher\patch")),
+        });
+        AddApp(list, new CleanupDefinition
+        {
+            Id = "app-oculus-staging", Group = GroupApps, Glyph = "IconGames", SelectedByDefault = false,
+            Name = "Meta Quest Link install leftovers",
+            Description = "Half-finished game downloads and updates the Meta Quest Link app (Oculus) left in its Staging folder.",
+            Note = "Not selected by default. Only files untouched for 7 days are removed, so a download in progress is left alone.",
+            Locations = Existing(Loc(Path.Combine(ProgramFiles, @"Oculus\Software\Staging"), minAge: TimeSpan.FromDays(7), admin: true)),
+        });
+        AddApp(list, new CleanupDefinition
+        {
+            Id = "app-bonelab-mod-temp", Group = GroupApps, Glyph = "IconGames", SelectedByDefault = false,
+            Name = "BONELAB mod download leftovers",
+            Description = "Temporary and staging folders BONELAB uses while it downloads mods. Installed mods and saves are not touched.",
+            Note = "Not selected by default. Close BONELAB first. Only files untouched for 24 hours are removed.",
+            Locations = Existing(
+                Loc(Path.Combine(LocalLow, @"Stress Level Zero\BONELAB\ModsTemp"), minAge: OneDay),
+                Loc(Path.Combine(LocalLow, @"Stress Level Zero\BONELAB\ModsStaging"), minAge: OneDay)),
+        });
+
         // ---------------- Developer ----------------
         AddDev(list, "npm", "npm cache", Loc(Path.Combine(Local, "npm-cache")));
+        AddDev(list, "uv", "uv cache (Python)", Loc(Path.Combine(Local, @"uv\cache")));
         AddDev(list, "yarn", "Yarn cache", Loc(Path.Combine(Local, @"Yarn\Cache")));
         AddDev(list, "pip", "pip cache", Loc(Path.Combine(Local, @"pip\cache")));
         AddDev(list, "nuget", "NuGet HTTP cache", Loc(Path.Combine(Local, @"NuGet\v3-cache")), Loc(Path.Combine(Local, @"NuGet\plugins-cache")));
@@ -362,6 +407,73 @@ public static class CleanupCatalog
             Locations = locs,
         });
     }
+
+    private static void AddApp(List<CleanupDefinition> list, CleanupDefinition def)
+    {
+        if (def.Locations.Count > 0) list.Add(def);
+    }
+
+    /// <summary>
+    /// The NVIDIA app keeps every driver installer it downloads (one folder per driver, named by a hash, plus an
+    /// unpacked copy under post-processing). Returns every driver folder except the newest version.
+    /// </summary>
+    private static IReadOnlyList<CleanupLocation> NvidiaOldDrivers()
+    {
+        var grd = Path.Combine(ProgramData, @"NVIDIA Corporation\NVIDIA app\UpdateFramework\ota-artifacts\grd");
+        if (!SafeExists(grd)) return Array.Empty<CleanupLocation>();
+        var drivers = new List<(string Hash, Version Version)>();
+        foreach (var dir in SafeSubdirs(grd))
+        {
+            var hash = Path.GetFileName(dir);
+            if (!IsHexId(hash)) continue;
+            Version? best = null;
+            try
+            {
+                foreach (var exe in Directory.EnumerateFiles(dir, "*.exe"))
+                {
+                    var name = Path.GetFileName(exe);
+                    var dash = name.IndexOf('-');
+                    if (dash > 0 && Version.TryParse(name[..dash], out var v) && (best is null || v > best)) best = v;
+                }
+            }
+            catch { }
+            if (best is not null) drivers.Add((hash, best));
+        }
+        // Without at least two recognised drivers there is nothing we can be sure is old.
+        if (drivers.Count < 2) return Array.Empty<CleanupLocation>();
+        var keep = drivers.OrderByDescending(d => d.Version).First().Hash;
+        var locs = new List<CleanupLocation>();
+        foreach (var (hash, _) in drivers.Where(d => d.Hash != keep))
+        {
+            locs.Add(Loc(Path.Combine(grd, hash), admin: true));
+            locs.Add(Loc(Path.Combine(grd, "post-processing", hash), admin: true));
+        }
+        return Existing(locs.ToArray());
+    }
+
+    /// <summary>Hash-named download folders left by GeForce Experience (not its config or "latest" folders).</summary>
+    private static IReadOnlyList<CleanupLocation> NvidiaLegacyDownloads()
+    {
+        var root = Path.Combine(ProgramData, @"NVIDIA Corporation\Downloader");
+        if (!SafeExists(root)) return Array.Empty<CleanupLocation>();
+        return Existing(SafeSubdirs(root)
+            .Where(d => { var n = Path.GetFileName(d); return IsHexId(n.EndsWith("_extracted") ? n[..^"_extracted".Length] : n); })
+            .Select(d => Loc(d, minAge: TimeSpan.FromDays(7), admin: true))
+            .ToArray());
+    }
+
+    /// <summary>Every numbered sub-folder except the highest number (e.g. launcher patch folders).</summary>
+    private static IReadOnlyList<CleanupLocation> KeepNewestNumbered(string root)
+    {
+        if (!SafeExists(root)) return Array.Empty<CleanupLocation>();
+        var numbered = SafeSubdirs(root)
+            .Select(d => (Dir: d, Ok: long.TryParse(Path.GetFileName(d), out var n), N: n))
+            .Where(x => x.Ok).OrderByDescending(x => x.N).ToList();
+        return Existing(numbered.Skip(1).Select(x => Loc(x.Dir)).ToArray());
+    }
+
+    private static bool IsHexId(string name)
+        => name.Length == 32 && name.All(Uri.IsHexDigit);
 
     private static void AddDev(List<CleanupDefinition> list, string id, string name, params CleanupLocation[] locs)
     {

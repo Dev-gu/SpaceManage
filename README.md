@@ -51,11 +51,12 @@ A confirmation dialog lists everything and the total before anything is deleted.
 | Group | What's included | Selected by default |
 |---|---|---|
 | Windows | Your Temp folder and Windows\Temp (files untouched for 24 h), thumbnail cache, Windows Update downloads, Delivery Optimization files, INetCache, error reports | Yes |
-| Windows | Recycle Bin, crash dump files, DirectX/GPU shader caches (games may stutter while they rebuild) | No |
+| Windows | Recycle Bin, crash dump files (Windows and Overwolf), DirectX/GPU shader caches (games may stutter while they rebuild) | No |
 | Web browsers | Chrome, Edge, Brave, Vivaldi, Opera, Firefox caches (never passwords, cookies, history or bookmarks) | Yes |
 | Apps | Discord, Teams (classic), Slack, VS Code and Steam web caches | Yes |
-| Apps | Adobe media cache | No |
-| Developer caches | npm, Yarn, pip, NuGet HTTP, Cargo download and Go build caches | No |
+| Apps | Old NVIDIA driver installers (newest kept), GeForce Experience downloads, old Ubisoft Connect updates (newest kept) | Yes |
+| Apps | Adobe media cache, Meta Quest Link (Oculus) install leftovers, BONELAB mod download leftovers | No |
+| Developer caches | npm, uv, Yarn, pip, NuGet HTTP, Cargo download and Go build caches | No |
 
 On a Mac:
 
@@ -95,7 +96,7 @@ SpaceManage is a .NET 8 app built with [Avalonia](https://avaloniaui.net), so on
 2. Windows: `powershell -ExecutionPolicy Bypass -File build.ps1` puts `SpaceManage.exe` in `publish\`.
    To build the installer too, install [NSIS](https://nsis.sourceforge.io) and run
    `makensis -DSRCDIR=..\publish installer\SpaceManage.nsi`.
-3. Mac: `bash packaging/macos/build-mac.sh osx-arm64 1.1.0` (or `osx-x64` for Intel) builds
+3. Mac: `bash packaging/macos/build-mac.sh osx-arm64 1.2.0` (or `osx-x64` for Intel) builds
    `SpaceManage.app` and the .dmg in `publish/`.
 
 To run it while developing: `dotnet run --project src/SpaceManage`.
