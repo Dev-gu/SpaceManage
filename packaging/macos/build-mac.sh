@@ -5,7 +5,7 @@
 set -euo pipefail
 
 RID="${1:?runtime id, e.g. osx-arm64}"
-VERSION="${2:?version, e.g. 1.1.0}"
+VERSION="${2:?version, e.g. 1.2.0}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="${3:-$ROOT/publish}"
 case "$RID" in

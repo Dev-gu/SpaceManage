@@ -24,6 +24,7 @@ public sealed class HomeViewModel : ObservableObject
     public CleanupViewModel Cleanup => _main.Cleanup;
     public RelayCommand ReviewCommand { get; }
     public RelayCommand LargeFilesCommand { get; }
+    public RelayCommand DeepCleanCommand { get; }
     public RelayCommand RefreshCommand { get; }
     public string VolumesHeader => Platform.IsWindows ? "Drives" : "Disks";
 
@@ -32,6 +33,7 @@ public sealed class HomeViewModel : ObservableObject
         _main = main;
         ReviewCommand = new RelayCommand(() => _main.SelectedPage = Page.Cleanup);
         LargeFilesCommand = new RelayCommand(() => _main.SelectedPage = Page.LargeFiles);
+        DeepCleanCommand = new RelayCommand(() => _main.SelectedPage = Page.DeepClean);
         RefreshCommand = RelayCommand.Async(async () => { RefreshDrives(); await _main.Cleanup.ScanAsync(); }, () => !_main.Cleanup.IsBusy);
         _main.Cleanup.PropertyChanged += OnCleanupChanged;
     }

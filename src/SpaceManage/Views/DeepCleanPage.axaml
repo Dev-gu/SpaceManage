@@ -1,0 +1,341 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:SpaceManage.ViewModels"
+             x:Class="SpaceManage.Views.DeepCleanPage">
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- ===== Header and tabs ===== -->
+        <StackPanel Margin="40,32,40,0">
+            <TextBlock Text="Deep clean" Classes="title"/>
+            <TextBlock Classes="intro"
+                       Text="Finds files and folders you haven't used in a long time and tells you what each one is. Nothing is removed until you tick it and confirm."/>
+            <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                <RadioButton Classes="chip" GroupName="DeepTab" Content="Unused files"
+                             IsChecked="{Binding Tab, Converter={StaticResource EnumEquals}, ConverterParameter=Unused}"/>
+                <RadioButton Classes="chip" GroupName="DeepTab" Content="Windows tools" IsVisible="{Binding IsWindows}"
+                             IsChecked="{Binding Tab, Converter={StaticResource EnumEquals}, ConverterParameter=Windows}"/>
+                <RadioButton Classes="chip" GroupName="DeepTab" Content="Safety and history"
+                             IsChecked="{Binding Tab, Converter={StaticResource EnumEquals}, ConverterParameter=Safety}"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- ===================== Unused files ===================== -->
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,Auto,Auto,*"
+              IsVisible="{Binding Tab, Converter={StaticResource EnumEquals}, ConverterParameter=Unused}">
+            <Border Classes="card" Margin="40,8,40,0" Padding="18,14">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="120,*">
+                        <TextBlock Text="Look in" Classes="caption" VerticalAlignment="Center"/>
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Locations}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ToggleButton Classes="chip" IsChecked="{Binding IsSelected}" Content="{Binding Label}" ToolTip.Tip="{Binding Detail}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                    <Grid ColumnDefinitions="120,*">
+                        <TextBlock Text="Not used for" Classes="caption" VerticalAlignment="Center"/>
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Ages}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton Classes="chip" GroupName="UnusedAge" IsChecked="{Binding IsSelected}" Content="{Binding Label}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                    <Grid ColumnDefinitions="120,*,Auto">
+                        <TextBlock Text="Find" Classes="caption" VerticalAlignment="Center"/>
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Kinds}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <ToggleButton Classes="chip" IsChecked="{Binding IsSelected}" Content="{Binding Label}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom" Margin="0,0,0,6">
+                            <Button Command="{Binding StopCommand}" IsVisible="{Binding IsSearching}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource IconStop}" Width="14" Height="14"/>
+                                    <TextBlock Text="Stop"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="accent" Command="{Binding FindCommand}" MinWidth="110">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Data="{StaticResource IconSearch}" Width="14" Height="14"/>
+                                    <TextBlock Text="Find"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <ProgressBar Grid.Row="1" IsIndeterminate="True" Classes="thin" Margin="48,-2,48,0" IsVisible="{Binding IsSearching}"/>
+
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="40,12,40,6">
+                <TextBlock Text="{Binding StatusText}" Classes="caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                           ToolTip.Tip="{Binding StatusText}"/>
+                <Button Grid.Column="1" Classes="subtle" Content="Select everything marked Safe" Command="{Binding SelectSafeCommand}"
+                        IsVisible="{Binding HasResults}" Margin="12,0,0,0"/>
+            </Grid>
+
+            <Border Grid.Row="3" CornerRadius="4" Padding="16,12" Margin="40,0,40,8" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeBrush}"
+                    Background="{DynamicResource InfoBarSuccessBrush}" IsVisible="{Binding HasResult}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <PathIcon Data="{StaticResource IconCheckmarkCircle}" Foreground="{DynamicResource SuccessBrush}" Margin="0,0,12,0"/>
+                    <TextBlock Grid.Column="1" Text="{Binding ResultText}" Classes="body" VerticalAlignment="Center"/>
+                    <Button Grid.Column="2" Classes="subtle" Command="{Binding DismissResultCommand}" Padding="8" Margin="8,-6,-8,-6" ToolTip.Tip="Dismiss">
+                        <PathIcon Data="{StaticResource IconDismiss}" Width="12" Height="12"/>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <Panel Grid.Row="4" Margin="40,0,40,12">
+                <Border Classes="card" Padding="0" IsVisible="{Binding HasResults}">
+                    <ListBox Classes="plain" ItemsSource="{Binding Rows}">
+                        <ListBox.DataTemplates>
+                            <!-- Group header -->
+                            <DataTemplate DataType="vm:UnusedGroupViewModel">
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,14,4,6">
+                                    <PathIcon Data="{Binding Glyph, Converter={StaticResource Icon}}" Width="20" Height="20" VerticalAlignment="Top" Margin="0,2,14,0"/>
+                                    <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <TextBlock Text="{Binding Title}" Classes="strong" FontSize="15"/>
+                                            <TextBlock Text="{Binding Summary}" Classes="caption" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Explanation}" Classes="caption" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top">
+                                        <Button Classes="subtle link" Content="Select all" Command="{Binding SelectAllCommand}"/>
+                                        <Button Classes="subtle link" Content="None" Command="{Binding SelectNoneCommand}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                            <!-- One file or folder -->
+                            <DataTemplate DataType="vm:UnusedItemViewModel">
+                                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" Margin="10,4,4,4">
+                                    <Panel Width="32" VerticalAlignment="Top" Margin="0,2,0,0">
+                                        <CheckBox IsChecked="{Binding IsSelected}" IsVisible="{Binding CanSelect}" ToolTip.Tip="Select to remove"/>
+                                        <PathIcon Data="{StaticResource IconShield}" Width="14" Height="14" HorizontalAlignment="Left" Margin="4,6,0,0"
+                                                  Foreground="{DynamicResource TextTertiaryBrush}" IsVisible="{Binding NeedsAdmin}"
+                                                  ToolTip.Tip="Restart as administrator to remove this."/>
+                                    </Panel>
+                                    <PathIcon Grid.Column="1" Data="{Binding Glyph, Converter={StaticResource Icon}}" Width="18" Height="18"
+                                              VerticalAlignment="Top" Margin="4,6,14,0"/>
+                                    <StackPanel Grid.Column="2" Margin="0,0,16,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" Classes="strong" TextTrimming="CharacterEllipsis" MaxWidth="420"
+                                                       ToolTip.Tip="{Binding Path}"/>
+                                            <Border Classes="badge" IsVisible="{Binding IsSafe}" ToolTip.Tip="Recreated or re-downloaded automatically if it's ever needed.">
+                                                <TextBlock Text="Safe" FontSize="11" Foreground="{DynamicResource SuccessBrush}"/>
+                                            </Border>
+                                            <Border Classes="badge" IsVisible="{Binding IsReview}" ToolTip.Tip="Probably not needed, but only you can tell. Read the reason first.">
+                                                <TextBlock Text="Check first" FontSize="11"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding What}" Classes="caption" Margin="0,1,0,0"/>
+                                        <TextBlock Text="{Binding Why}" Classes="caption" Margin="0,1,0,0" Foreground="{DynamicResource TextPrimaryBrush}" Opacity="0.85"/>
+                                        <TextBlock Text="{Binding Path}" Classes="caption" Margin="0,1,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource TextTertiaryBrush}" ToolTip.Tip="{Binding Path}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" MinWidth="130" VerticalAlignment="Top" Margin="0,2,8,0">
+                                        <TextBlock Text="{Binding SizeText}" Classes="strong" HorizontalAlignment="Right"/>
+                                        <TextBlock Text="{Binding DetailText}" Classes="caption" HorizontalAlignment="Right"/>
+                                        <TextBlock Text="{Binding LastUsedText}" Classes="caption" HorizontalAlignment="Right"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4" VerticalAlignment="Top" Spacing="2">
+                                        <Button Classes="subtle" Command="{Binding ShowCommand}" Padding="8" ToolTip.Tip="Show in File Explorer">
+                                            <PathIcon Data="{StaticResource IconFolderOpen}" Width="14" Height="14"/>
+                                        </Button>
+                                        <Button Classes="subtle" Command="{Binding ShowKeptCommand}" Padding="8" IsVisible="{Binding HasDuplicateOf}"
+                                                ToolTip.Tip="Show the copy that is kept">
+                                            <PathIcon Data="{StaticResource IconDocument}" Width="14" Height="14"/>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.DataTemplates>
+                    </ListBox>
+                </Border>
+                <StackPanel IsVisible="{Binding ShowEmptyState}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" MaxWidth="460">
+                    <PathIcon Data="{StaticResource IconSparkle}" Width="40" Height="40" Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding EmptyText}" Classes="caption" HorizontalAlignment="Center" TextAlignment="Center"/>
+                </StackPanel>
+            </Panel>
+        </Grid>
+
+        <!-- ===================== Windows tools ===================== -->
+        <ScrollViewer Grid.Row="1" IsVisible="{Binding Tab, Converter={StaticResource EnumEquals}, ConverterParameter=Windows}">
+            <StackPanel Margin="40,8,40,40" Spacing="8">
+                <Border CornerRadius="4" Padding="16,12" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeBrush}"
+                        Background="{DynamicResource InfoBarWarningBrush}" IsVisible="{Binding NeedsAdmin}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <PathIcon Data="{StaticResource IconShield}" Margin="0,0,12,0"/>
+                        <TextBlock Grid.Column="1" Classes="body"
+                                   Text="These tools change Windows itself, so they need administrator rights. Use &quot;Restart as administrator&quot; at the bottom left."/>
+                    </Grid>
+                </Border>
+                <StackPanel Spacing="4" IsVisible="{Binding ToolBusy}">
+                    <ProgressBar IsIndeterminate="True" Classes="thin"/>
+                </StackPanel>
+                <TextBlock Text="{Binding ToolStatus}" Classes="body" FontWeight="SemiBold"/>
+
+                <!-- Disk Cleanup -->
+                <Border Classes="card" Padding="20,16">
+                    <StackPanel Spacing="10">
+                        <StackPanel>
+                            <TextBlock Text="Windows system files" Classes="strong" FontSize="15"/>
+                            <TextBlock Classes="caption" Margin="0,2,0,0"
+                                       Text="Runs Windows' own Disk Cleanup for the options you tick. Windows decides what is safe to remove inside each one."/>
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Handlers}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4">
+                                        <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top" Margin="0,0,8,0"/>
+                                        <StackPanel Grid.Column="1" Margin="0,4,12,0">
+                                            <TextBlock Text="{Binding Name}"/>
+                                            <TextBlock Text="{Binding Description}" Classes="caption"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding SizeText}" Classes="caption" Margin="0,6,0,0"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Classes="accent" HorizontalAlignment="Left" Content="Clean up selected" Command="{Binding RunDiskCleanupCommand}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Component store -->
+                <Border Classes="card" Padding="20,16">
+                    <StackPanel Spacing="10">
+                        <StackPanel>
+                            <TextBlock Text="Component store (WinSxS)" Classes="strong" FontSize="15"/>
+                            <TextBlock Classes="caption" Margin="0,2,0,0"
+                                       Text="Windows keeps old versions of system parts after updates. Windows' DISM tool removes the ones that newer updates replaced. Never delete files in WinSxS by hand."/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding ComponentStoreText}" Classes="body"/>
+                        <CheckBox IsChecked="{Binding ResetBase}"
+                                  Content="Also make current updates permanent (frees more, but installed updates can't be uninstalled afterwards)"/>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button Content="Check size" Command="{Binding AnalyzeStoreCommand}"/>
+                            <Button Classes="accent" Content="Clean up" Command="{Binding CleanStoreCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Hibernation -->
+                <Border Classes="card" Padding="20,16">
+                    <StackPanel Spacing="10">
+                        <StackPanel>
+                            <TextBlock Text="Hibernation file" Classes="strong" FontSize="15"/>
+                            <TextBlock Classes="caption" Margin="0,2,0,0"
+                                       Text="hiberfil.sys holds your memory when the PC hibernates, and powers Fast Startup. If you never use Hibernate, the reduced size keeps Fast Startup and saves space; Off saves the most."/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding HibernationText}" Classes="body"/>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button Content="Turn off" Command="{Binding HibernateOffCommand}"/>
+                            <Button Content="Reduced (Fast Startup only)" Command="{Binding HibernateReducedCommand}"/>
+                            <Button Content="Full" Command="{Binding HibernateFullCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Restore points -->
+                <Border Classes="card" Padding="20,16">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="System restore points" Classes="strong" FontSize="15"/>
+                            <TextBlock Classes="caption" Margin="0,2,0,0"
+                                       Text="Restore points can use several percent of your drive. Windows' System Protection settings let you lower their maximum size or delete them all; SpaceManage never deletes them for you."/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Open System Protection" Command="{Binding OpenSystemProtectionCommand}" VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ===================== Safety and history ===================== -->
+        <ScrollViewer Grid.Row="1" IsVisible="{Binding Tab, Converter={StaticResource EnumEquals}, ConverterParameter=Safety}">
+            <StackPanel Margin="40,8,40,40" Spacing="8">
+                <Border Classes="card" Padding="20,16">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="How Deep clean stays safe" Classes="strong" FontSize="15"/>
+                        <TextBlock Classes="caption" Text="• Only suggests things nobody has created, changed or opened within the time you choose (6 months by default)."/>
+                        <TextBlock Classes="caption" Text="• Never looks inside Windows, Program Files, game libraries, other people's accounts, or anything in your protected folders."/>
+                        <TextBlock Classes="caption" Text="• Files inside app and game folders (anything with .dll files and similar) and inside code repositories are never offered, so it can't break an app or game."/>
+                        <TextBlock Classes="caption" Text="• Build folders are only offered when the whole project has been idle, never your source code."/>
+                        <TextBlock Classes="caption" Text="• Duplicates are compared byte for byte, and one copy is always kept."/>
+                        <TextBlock Classes="caption" Text="• Every item is checked again right before removal, goes to the Recycle Bin by default, and is written to the history."/>
+                        <TextBlock Classes="caption" Text="{Binding LastUsedNote}" Margin="0,6,0,0" FontStyle="Italic"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card" Padding="20,16">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Protected folders" Classes="strong" FontSize="15"/>
+                                <TextBlock Classes="caption" Margin="0,2,0,0"
+                                           Text="SpaceManage never suggests or removes anything inside these folders, however old it is. Add your games, mods, projects or anything else you care about."/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="accent" Content="Add folder…" Command="{Binding AddProtectedCommand}" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding ProtectedFolders}" IsVisible="{Binding HasProtectedFolders}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,2">
+                                        <PathIcon Data="{StaticResource IconLockClosed}" Width="14" Height="14" Margin="0,0,10,0"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Path}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <Button Grid.Column="2" Classes="subtle link" Content="Open" Command="{Binding OpenCommand}"/>
+                                        <Button Grid.Column="3" Classes="subtle link" Content="Remove" Command="{Binding RemoveCommand}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card" Padding="20,16">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Removing" Classes="strong" FontSize="15"/>
+                        <CheckBox IsChecked="{Binding DeletePermanently}">
+                            <TextBlock TextWrapping="Wrap"
+                                       Text="Delete permanently instead of using the Recycle Bin (frees space right away, but can't be undone)"/>
+                        </CheckBox>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card" Padding="20,16">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="History" Classes="strong" FontSize="15"/>
+                            <TextBlock Classes="caption" Margin="0,2,0,0"
+                                       Text="A list of everything Deep clean removed: when, what it was, its size and where it was."/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Open history" Command="{Binding OpenHistoryCommand}" VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ===== Selection bar ===== -->
+        <Border Grid.Row="2" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="40,12"
+                IsVisible="{Binding HasSelection}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding SelectionText}" Classes="strong" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <Button Classes="subtle" Content="Clear selection" Command="{Binding ClearSelectionCommand}"/>
+                    <Button Classes="danger" Command="{Binding RemoveCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource IconDelete}" Width="14" Height="14"/>
+                            <TextBlock Text="{Binding RemoveButtonText}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

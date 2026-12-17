@@ -56,6 +56,16 @@
             </ItemsControl>
 
             <TextBlock Text="More ways to free up space" Classes="section"/>
+            <Button Classes="cardButton" Command="{Binding DeepCleanCommand}" Margin="0,0,0,8">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <PathIcon Data="{StaticResource IconSparkle}" Width="20" Height="20" Margin="0,0,18,0"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="Deep clean"/>
+                        <TextBlock Text="Find old installers, duplicates, forgotten build folders and app leftovers you don't use, with a reason for each." Classes="caption"/>
+                    </StackPanel>
+                    <PathIcon Grid.Column="2" Data="{StaticResource IconChevronRight}" Width="12" Height="12"/>
+                </Grid>
+            </Button>
             <Button Classes="cardButton" Command="{Binding LargeFilesCommand}">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <PathIcon Data="{StaticResource IconSearch}" Width="20" Height="20" Margin="0,0,18,0"/>

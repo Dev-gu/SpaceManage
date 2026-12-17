@@ -12,6 +12,7 @@
         <DataTemplate DataType="vm:HomeViewModel"><views:HomePage/></DataTemplate>
         <DataTemplate DataType="vm:CleanupViewModel"><views:CleanupPage/></DataTemplate>
         <DataTemplate DataType="vm:LargeFilesViewModel"><views:LargeFilesPage/></DataTemplate>
+        <DataTemplate DataType="vm:DeepCleanViewModel"><views:DeepCleanPage/></DataTemplate>
     </Window.DataTemplates>
 
     <Panel>
@@ -29,7 +30,7 @@
                 <Panel DockPanel.Dock="Bottom" Margin="4,0,4,4">
                     <Button Classes="subtle" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8"
                             Command="{Binding RestartAsAdminCommand}" IsVisible="{Binding CanElevate}"
-                            ToolTip.Tip="Unlock Windows temporary files, Windows Update downloads and other system-wide locations.">
+                            ToolTip.Tip="Unlock Windows temporary files, Windows Update downloads, the Windows tools in Deep clean and other system-wide locations.">
                         <StackPanel Orientation="Horizontal" Spacing="14">
                             <PathIcon Data="{StaticResource IconShield}" VerticalAlignment="Center"/>
                             <StackPanel>
@@ -58,6 +59,12 @@
                                  IsChecked="{Binding SelectedPage, Converter={StaticResource EnumEquals}, ConverterParameter=Cleanup}">
                         <StackPanel Orientation="Horizontal" Spacing="14">
                             <PathIcon Data="{StaticResource IconBroom}"/><TextBlock Text="Cleanup" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Classes="nav" GroupName="Nav"
+                                 IsChecked="{Binding SelectedPage, Converter={StaticResource EnumEquals}, ConverterParameter=DeepClean}">
+                        <StackPanel Orientation="Horizontal" Spacing="14">
+                            <PathIcon Data="{StaticResource IconSparkle}"/><TextBlock Text="Deep clean" VerticalAlignment="Center"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton Classes="nav" GroupName="Nav"

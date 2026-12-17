@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using SpaceManage.Core;
 using SpaceManage.ViewModels;
@@ -22,6 +23,15 @@ public partial class MainWindow : Window
             _vm.Start();
         };
         _vm.Dialog.PropertyChanged += OnDialogChanged;
+        DeepCleanViewModel.PickFolder = async () =>
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = "Choose a folder SpaceManage should never touch",
+                AllowMultiple = false,
+            });
+            return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+        };
     }
 
     private void OnDialogChanged(object? sender, PropertyChangedEventArgs e)

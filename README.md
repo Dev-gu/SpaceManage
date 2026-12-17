@@ -71,6 +71,28 @@ The Mac version only touches your own user folders and never asks for an admin p
 
 Only apps that are actually installed are listed.
 
+**Deep clean** finds things you no longer use and tells you, for each one, what it is, why it looks unused and when
+it was last used. You choose where to look (your user folder and/or whole drives) and how long something must have
+gone unused (3 months to 2 years). It looks for:
+
+| Finder | What it lists | Marked |
+|---|---|---|
+| Old project build files | `node_modules`, Rust `target`, .NET `bin`/`obj`, Gradle, CMake and other build folders (or any folder tagged with `CACHEDIR.TAG`) inside projects where no file has changed for the chosen time. Source code is never listed. | Safe (Python virtual environments: Check first) |
+| Old installers and archives | Installers, disk images and archives in Downloads or on the Desktop that haven't been opened for the chosen time | Check first |
+| Duplicate files | Photos, videos, music, documents, archives and installers with byte-for-byte identical content (size, then a quick hash, then SHA-256 of the whole file). One copy is always kept. | Check first |
+| Big files you don't open | Files over 200 MB not opened or changed for at least a year (virtual disks, mailboxes, databases and AI models are never listed) | Check first |
+| Leftovers of uninstalled apps (Windows) | Folders in AppData and ProgramData that no installed app, Start menu shortcut, Store app, service, startup entry or running program points to, unchanged for at least 6 months | Check first |
+
+Files inside app and game folders (anything containing `.dll` files and similar) and inside Git repositories are never
+offered as personal files, so Deep clean can't break an app, game or mod setup. Every item is checked again right before
+it is removed, goes to the Recycle Bin / Trash by default, and is written to a history file. **Protected folders**
+(Safety and history tab) are never looked at.
+
+The **Windows tools** tab uses Windows' own tools for space only they can free safely: Disk Cleanup's system files
+(old Windows Update files, Windows.old, setup leftovers, upgrade logs, reset files, old driver versions), the component
+store (DISM `/StartComponentCleanup`, optional `/ResetBase`), the hibernation file (off, reduced or full) and a shortcut
+to System Protection for restore points. These need **Restart as administrator**.
+
 **Large files** searches the drives (Windows) or your home folder and external disks (Mac) for files above a size
 you choose (50 MB to 5 GB) and shows the 500 largest. You can filter, open the file's location, or tick files and
 move them to the **Recycle Bin** or **Trash** (restorable). Files that belong to the system or installed apps
@@ -80,7 +102,7 @@ move them to the **Recycle Bin** or **Trash** (restorable). Files that belong to
 ## Safety rules
 
 - Nothing is deleted without the confirmation dialog, and "Cancel" is the default button.
-- Only the known cache/temp folders above are touched. Documents, pictures, downloads and other personal files are never in scope.
+- Cleanup only touches the known cache/temp folders above. Deep clean only suggests personal files you have not used for the time you choose, explains each one, and never removes anything you did not tick.
 - Temp folders only lose files that haven't been modified for 24 hours, so installers and apps that are running aren't disturbed.
 - Files that are in use are skipped, not forced.
 - Junctions and symbolic links are never followed, so cleaning can't escape a cache folder.
@@ -95,7 +117,7 @@ SpaceManage is a .NET 8 app built with [Avalonia](https://avaloniaui.net), so on
 2. Windows: `powershell -ExecutionPolicy Bypass -File build.ps1` puts `SpaceManage.exe` in `publish\`.
    To build the installer too, install [NSIS](https://nsis.sourceforge.io) and run
    `makensis -DSRCDIR=..\publish installer\SpaceManage.nsi`.
-3. Mac: `bash packaging/macos/build-mac.sh osx-arm64 1.1.0` (or `osx-x64` for Intel) builds
+3. Mac: `bash packaging/macos/build-mac.sh osx-arm64 1.2.0` (or `osx-x64` for Intel) builds
    `SpaceManage.app` and the .dmg in `publish/`.
 
 To run it while developing: `dotnet run --project src/SpaceManage`.
@@ -109,7 +131,7 @@ the workflow builds the Windows setup and exe and both Mac .dmg files and attach
 src/SpaceManage/
   Core/          scanning and deleting (no UI): CleanupCatalog (what to clean), CleanupScanner,
                  LargeFileScanner, SafetyGuard, FileWalker, Platform, Shell (Recycle Bin / Trash)
-  ViewModels/    MVVM view models for Home, Cleanup, Large files and the confirm dialog
+  ViewModels/    MVVM view models for Home, Cleanup, Deep clean, Large files and the confirm dialog
   Views/         Avalonia XAML pages
   Themes/        Light/Dark colour tokens, icons and the Fluent control styles
 installer/       NSIS script for SpaceManage-Setup.exe

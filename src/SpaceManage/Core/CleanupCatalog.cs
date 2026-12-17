@@ -115,7 +115,8 @@ public static class CleanupCatalog
             Locations = Existing(
                 Loc(Path.Combine(Local, "CrashDumps")),
                 Loc(Path.Combine(WinDir, "Minidump"), admin: true),
-                Loc(WinDir, "MEMORY.DMP", recursive: false, admin: true)),
+                Loc(WinDir, "MEMORY.DMP", recursive: false, admin: true),
+                Loc(Path.Combine(WinDir, "LiveKernelReports"), "*.dmp", admin: true)),
         });
 
         // ---------------- Browsers ----------------
